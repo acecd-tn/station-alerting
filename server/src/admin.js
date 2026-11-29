@@ -86,7 +86,7 @@ export function renderAdmin() {
 
   <h2>Raw IamResponding posts</h2>
   <div class="card"><p class="muted">The last 100 posts exactly as received. Useful for seeing which call types and agencies IaR sends.</p>
-    <button id="load-raw">Show raw posts</button><pre id="raw" class="hidden"></pre></div>
+    <button id="load-raw">Show raw posts</button><button id="clear-raw">Clear raw posts</button><pre id="raw" class="hidden"></pre></div>
 </main>
 
 <script>
@@ -193,6 +193,14 @@ export function renderAdmin() {
     if (!s.events.length) { const tr = el('tr'); const td = el('td', 'No events yet', 'muted'); td.colSpan = 6; tr.append(td); ev.append(tr); }
   }
 
+  $('clear-raw').onclick = async () => {
+    if (!confirm('Delete all saved raw IamResponding posts? Stations and recent events are not affected.')) return;
+    try {
+      const r = await api('DELETE', '/admin/raw');
+      $('raw').textContent = 'Cleared ' + r.removed + ' post(s).';
+      $('raw').classList.remove('hidden');
+    } catch (e) { alert(e.message); }
+  };
   $('load-raw').onclick = async () => {
     const raw = await api('GET', '/admin/raw');
     $('raw').textContent = JSON.stringify(raw.slice().reverse(), null, 2);

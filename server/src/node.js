@@ -30,6 +30,12 @@ class FileStorage {
     this.map.delete(k);
     this._schedule();
   }
+  clearRaw() {
+    const keys = [...this.map.keys()].filter((k) => k.startsWith('raw:'));
+    keys.forEach((k) => this.map.delete(k));
+    this._schedule();
+    return keys.length;
+  }
   listRaw() {
     return [...this.map.entries()].filter(([k]) => k.startsWith('raw:')).sort().map(([, v]) => v);
   }

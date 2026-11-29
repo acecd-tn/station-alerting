@@ -151,6 +151,10 @@ test('test alerts, raw log, token rotation and removal', async () => {
   const raw = await (await admin('GET', '/admin/raw')).json();
   assert.ok(raw.length >= 3);
   assert.ok(raw.some((r) => r.error));
+  assert.equal((await fetch(`http://${base}/admin/raw`, { method: 'DELETE' })).status, 401);
+  const cleared = await (await admin('DELETE', '/admin/raw')).json();
+  assert.equal(cleared.removed, raw.length);
+  assert.deepEqual(await (await admin('GET', '/admin/raw')).json(), []);
 
   const r = await admin('POST', '/admin/stations/station-1', { newToken: true });
   const fresh = decode((await r.json()).setupCode);

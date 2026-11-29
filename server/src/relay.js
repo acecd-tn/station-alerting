@@ -330,6 +330,11 @@ export class Relay {
       const raw = await this.storage.listRaw?.();
       return json(raw || []);
     }
+    if (m === 'DELETE' && p === '/admin/raw') {
+      const removed = (await this.storage.clearRaw?.()) || 0;
+      this.log.info(`[relay] raw post log cleared (${removed} entries)`);
+      return json({ ok: true, removed });
+    }
     if (m === 'POST' && p === '/admin/test') {
       const r = this.sendTest(url.searchParams.get('station') || 'all');
       return r ? json({ ok: true, ...r }) : json({ error: 'unknown station' }, 404);

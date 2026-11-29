@@ -29,6 +29,11 @@ export class RelayObject extends DurableObject {
         put: (k, v) => void this.ctx.storage.put(k, v),
         delete: (k) => void this.ctx.storage.delete(k),
         listRaw: async () => [...(await this.ctx.storage.list({ prefix: 'raw:' })).values()],
+        clearRaw: async () => {
+          const keys = [...(await this.ctx.storage.list({ prefix: 'raw:' })).keys()];
+          for (let i = 0; i < keys.length; i += 128) await this.ctx.storage.delete(keys.slice(i, i + 128));
+          return keys.length;
+        },
       };
       const sockets = {
         send: (id, text) => this.ctx.getWebSockets(id).forEach((ws) => ws.send(text)),
