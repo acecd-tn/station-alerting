@@ -1,0 +1,172 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createNodeRelay } from '../src/node.js';
+
+const sample = JSON.parse(fs.readFileSync(new URL('../../samples/iar-test.json', import.meta.url)));
+const quiet = { info() {}, warn() {}, error: console.error };
+const IAR = 'iar-key-0123456789abcdefghijkl';
+const ADMIN = 'admin-key-0123456789abcdefghij';
+
+let ctx, base, dataDir, s1, s2;
+
+const admin = (method, p, body) =>
+  fetch(`http://${base}${p}`, { method, headers: { 'X-Admin-Key': ADMIN, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+
+const decode = (code) => JSON.parse(Buffer.from(code.slice(4), 'base64url').toString());
+
+before(async () => {
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-test-'));
+  ctx = createNodeRelay({ iarKey: IAR, adminKey: ADMIN, dataDir, logger: quiet });
+  await new Promise((r) => ctx.server.listen(0, '127.0.0.1', r));
+  base = `127.0.0.1:${ctx.server.address().port}`;
+});
+after(() => new Promise((r) => ctx.server.close(r)));
+
+// Uses Node's built-in WebSocket, exactly like the station client.
+function connect(token, lastSeq) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://${base}/ws?token=${encodeURIComponent(token)}`);
+    const inbox = [];
+    const waiters = [];
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.type === 'welcome') return resolve(client);
+      if (waiters.length) waiters.shift()(m);
+      else inbox.push(m);
+    };
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', lastSeq }));
+    ws.onerror = () => reject(new Error('connect failed'));
+    const client = {
+      next: (ms = 2000) =>
+        inbox.length
+          ? Promise.resolve(inbox.shift())
+          : new Promise((res, rej) => {
+              const w = (m) => (clearTimeout(t), res(m));
+              const t = setTimeout(() => (waiters.splice(waiters.indexOf(w), 1), rej(new Error('timeout'))), ms);
+              waiters.push(w);
+            }),
+      send: (o) => ws.send(typeof o === 'string' ? o : JSON.stringify(o)),
+      close: () => new Promise((r) => { ws.onclose = r; ws.close(); }),
+    };
+  });
+}
+
+const postIaR = (body, key = IAR) =>
+  fetch(`http://${base}/webhook/iar?key=${encodeURIComponent(key)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+
+test('admin creates stations and gets setup codes', async () => {
+  assert.equal((await fetch(`http://${base}/admin/status`)).status, 401);
+  assert.equal((await fetch(`http://${base}/admin`)).status, 200); // static shell
+  let r = await admin('POST', '/admin/stations', { name: 'Station 1', agencies: 'Integration Test Agency' });
+  assert.equal(r.status, 200);
+  s1 = decode((await r.json()).setupCode);
+  assert.equal(s1.u, `ws://${base}/ws`);
+  assert.equal(s1.n, 'Station 1');
+  r = await admin('POST', '/admin/stations', { name: 'Station 2', agencies: 'Other Agency', units: 'Engine 2' });
+  s2 = decode((await r.json()).setupCode);
+  assert.equal((await admin('POST', '/admin/stations', { name: 'No routing' })).status, 400);
+});
+
+test('rejects bad webhook key and bad station token', async () => {
+  assert.equal((await postIaR(sample, 'nope')).status, 401);
+  await assert.rejects(connect('bad-token'));
+});
+
+test('routes by agency, records acks, ignores IaR retries, sends updates', async () => {
+  const c1 = await connect(s1.t);
+  const c2 = await connect(s2.t);
+  const body = await (await postIaR(sample)).json();
+  assert.deepEqual(body.stations, { 'station-1': 'alert' });
+
+  const msg = await c1.next();
+  assert.equal(msg.alert, true);
+  assert.equal(msg.kind, 'new');
+  assert.equal(msg.incident.agency, 'Integration Test Agency');
+  assert.deepEqual(msg.matchedUnits, ['Utility 1']);
+  await assert.rejects(c2.next(300));
+
+  c1.send({ type: 'ack', seq: msg.seq });
+  c1.send('{"type":"ping"}');
+  assert.equal((await c1.next()).type, 'pong');
+  const st = await (await admin('GET', '/admin/status')).json();
+  assert.ok(st.events[0].acks['station-1']);
+  assert.deepEqual(st.agenciesSeen, ['Integration Test Agency']);
+  assert.equal(st.stations.find((s) => s.id === 'station-1').connections, 1);
+
+  assert.equal((await (await postIaR(sample)).json()).duplicate, true);
+  await assert.rejects(c1.next(300));
+
+  const upd = structuredClone(sample);
+  upd.hash = 'changed';
+  upd.units.push({ id: 'Engine 2', status: 'dispatched' });
+  await postIaR(upd);
+  const u1 = await c1.next();
+  assert.equal(u1.kind, 'update');
+  assert.equal(u1.alert, false);
+  const u2 = await c2.next();
+  assert.equal(u2.alert, true);
+  assert.deepEqual(u2.matchedUnits, ['Engine 2']);
+  await c1.close();
+  await c2.close();
+});
+
+test('accepts JSON inside a form field; rejects garbage', async () => {
+  const inc = structuredClone(sample);
+  inc.details.id = 'form-1';
+  const r = await fetch(`http://${base}/webhook/iar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: `Bearer ${IAR}` },
+    body: new URLSearchParams({ data: JSON.stringify(inc) }).toString(),
+  });
+  assert.equal((await r.json()).incidentId, 'form-1');
+  assert.equal((await postIaR('not json')).status, 400);
+});
+
+test('replays missed events on reconnect', async () => {
+  const st = await (await admin('GET', '/admin/status')).json();
+  const inc = structuredClone(sample);
+  inc.details.id = 'missed-1';
+  inc.hash = 'missed-1';
+  await postIaR(inc);
+  const c1 = await connect(s1.t, st.seq);
+  const m = await c1.next();
+  assert.equal(m.incident.id, 'missed-1');
+  assert.equal(m.replay, true);
+  assert.equal(m.alert, true);
+  await c1.close();
+});
+
+test('test alerts, raw log, token rotation and removal', async () => {
+  const c1 = await connect(s1.t);
+  assert.equal((await admin('POST', '/admin/test?station=station-1')).status, 200);
+  assert.equal((await c1.next()).kind, 'test');
+
+  const raw = await (await admin('GET', '/admin/raw')).json();
+  assert.ok(raw.length >= 3);
+  assert.ok(raw.some((r) => r.error));
+
+  const r = await admin('POST', '/admin/stations/station-1', { newToken: true });
+  const fresh = decode((await r.json()).setupCode);
+  assert.notEqual(fresh.t, s1.t);
+  await assert.rejects(connect(s1.t));
+  const c1b = await connect(fresh.t);
+  await c1b.close();
+
+  assert.equal((await admin('DELETE', '/admin/stations/station-2')).status, 200);
+  await assert.rejects(connect(s2.t));
+});
+
+test('state persists to disk', () => {
+  ctx.storage.flush();
+  const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'relay-state.json'), 'utf8'));
+  assert.ok(saved['st:station-1']);
+  assert.ok(saved['inc:1772038306'].alerted.includes('station-1'));
+  assert.ok(saved.meta.seq >= 4);
+});

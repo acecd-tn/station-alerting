@@ -1,0 +1,174 @@
+# Station Alerting
+
+Fire station alerting from IamResponding dispatches. When a call comes in,
+every station it belongs to:
+
+- **sounds an alert tone**, chosen by call type, then **reads the dispatch aloud**.
+  Tone and voice play twice with a gap, starting quiet and getting louder (gentler and quieter at night).
+- **ramps up red station lights** using Shelly Plus RGBW PM devices (4-channel Light mode). The Shelly turns them off automatically.
+- **shows the call full screen**: call type, address, units, priority, elapsed time, comments, caller and a map. Between calls it shows a clock and recent calls.
+
+```
+IamResponding ──HTTPS POST──▶ Relay (Cloudflare) ──WebSocket──▶ Station PC (Windows) ──▶ tone + voice
+                                    │                                │               ──▶ Shelly lights (LAN)
+                              admin web page                         └──────────────▶ full-screen display
+```
+
+- **Relay** (`server/`): receives IaR webhooks, decides which stations get each call (by **agency**, optionally by unit), and pushes it to them. It keeps a short history so a station that was offline gets missed calls when it reconnects. It also hosts the **admin page** for adding stations and seeing which are online and which acknowledged each call. It runs on Cloudflare (Workers + Durable Objects) and needs no server of your own.
+- **Station** (`station/`): a small background program on each station PC. It makes an outbound connection to the relay, so no firewall or router changes are needed at the station. It is installed by double-clicking `Install.cmd`.
+
+---
+
+## 1. Set up the relay on Cloudflare (once, about 15 minutes)
+
+You need a free Cloudflare account and any computer with [Node.js](https://nodejs.org) (LTS) installed.
+
+1. Download this repository (Code ▸ Download ZIP) and unzip it.
+2. Open a terminal in the `server` folder and run:
+   ```
+   npm install
+   npx wrangler login          (a browser opens; allow access to your Cloudflare account)
+   npx wrangler deploy         (prints your relay address, e.g. https://station-alerting.<you>.workers.dev)
+   npm run gen-key             (prints two random keys: use the first for IaR, the second for admin)
+   npx wrangler secret put IAR_KEY      (paste the first key)
+   npx wrangler secret put ADMIN_KEY    (paste the second key)
+   ```
+   Keep both keys somewhere safe, such as your password manager.
+3. Open `https://<your relay address>/admin` and sign in with the **admin key**.
+
+You can also put the relay on your own domain (e.g. `alerting.yourcounty.gov`) under
+*Workers & Pages ▸ station-alerting ▸ Settings ▸ Domains & Routes* in the Cloudflare dashboard.
+
+**Cost:** 10 stations should fit within Cloudflare's free plan. If you ever outgrow it, Workers Paid is $5/month.
+
+## 2. Point IamResponding at the relay
+
+In IamResponding's external integration / webhook settings, set the URL to:
+
+```
+https://<your relay address>/webhook/iar?key=<IAR key>
+```
+
+The relay accepts the JSON body (as in `samples/iar-test.json`). The key can also be sent as an
+`X-Api-Key` header or `Authorization: Bearer <key>` if IaR supports headers.
+
+## 3. Add stations (admin page)
+
+For each station, enter a **name** and the **agency** (or agencies) whose calls it should get. The agency must match
+IaR's `details.agency` field exactly. Upper/lower case and extra spaces don't matter. Agencies the relay has seen
+recently are listed under the form and suggested as you type. Use `*` for a station that should get every call. You can
+also list **units**: a call then also goes to the station when one of those units is dispatched, and those units are
+highlighted and read first.
+
+After you add a station, the page shows its **setup code** (`SA1.…`). You'll paste it into the station installer.
+**New code** replaces a station's code (for example if a PC is replaced). The old code stops working immediately.
+
+## 4. Install a station PC (Windows 10/11)
+
+1. Copy the `station` folder to the PC, e.g. `C:\StationAlerting`.
+2. Double-click **`Install.cmd`** and answer three questions:
+   - the **setup code** from the admin page
+   - the **Shelly IP address(es)**, and the Shelly password if one is set
+   - **night hours** (default 22:00–07:00)
+
+The installer:
+
+- installs Node.js if needed
+- sets Station Alerting to start when the user signs in, and restarts it if it ever stops
+- turns off sleep and the screen timeout
+- adds an **Alert Display** desktop shortcut
+- opens the full-screen display
+
+Press **Test alert** on the display to check tone, voice, lights and screen. **Send test** on the admin page tests the whole path from the relay.
+
+Run `Install.cmd` again at any time to change these settings. `Uninstall.cmd` removes it from startup.
+
+**Recommended:** turn on automatic Windows sign-in for the station account
+(`netplwiz` ▸ untick "Users must enter a user name and password"), so alerting comes back by itself after a power outage.
+Station Alerting has to run in a signed-in session to play sound and show the display.
+
+### Shelly Plus RGBW PM setup
+
+- In the Shelly web page or app, set **Device profile → Light** (4 separate channels). The installer warns if it isn't.
+- Give each Shelly a **fixed IP address** (a DHCP reservation in the router, or a static IP in the Shelly's Wi-Fi settings).
+- All 4 channels are switched together. The lights fade up over `rampSeconds` and turn off after `durationSeconds`.
+  The off timer runs on the Shelly itself (`toggle_after`), so the lights still go off even if the PC crashes.
+
+## Station settings (`station\config.json`)
+
+The installer writes a short `config.json`. Everything else has sensible defaults. To change something, add it to
+`config.json` (see `config.full-example.json` for every option) and restart the PC, or run `Install.cmd` again.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `night.start` / `night.end` | `22:00` / `07:00` | Quiet hours |
+| `lights.durationSeconds` | `300` | Lights turn off after this many seconds |
+| `lights.rampSeconds` / `nightRampSeconds` | `3` / `6` | Shelly fade-up time |
+| `lights.brightness` / `nightBrightness` | `100` / `50` | Light brightness, in percent |
+| `audio.repeat` / `gapSeconds` | `2` / `3` | Play tone + voice this many times, with this gap between them |
+| `audio.day` | start 35% → 100% over 4 s | Volume ramp during the day |
+| `audio.night` | start 8% → 60% over 10 s | Volume ramp at night |
+| `audio.voice` / `rate` | Windows default / `0` | Text-to-speech voice and speed (−10 to 10) |
+| `tones.rules` | see below | Tone by call type |
+| `display.alertTimeoutMinutes` | `20` | Go back to the clock screen after this long (or press **Clear alert**) |
+| `display.showCallers` | `false` | Show caller name and phone on the screen |
+| `display.showMap` | `true` | Show the map; needs internet for the map tiles |
+
+**Tones.** Built-in tones are `hilo` (two-tone), `warble`, `rising`, `beeps` and `chime`. You can also use your own `.wav` file.
+Rules are checked against the IaR call type, in order:
+
+```json
+"tones": {
+  "default": "hilo",
+  "rules": [
+    { "match": "medical|ems|breath|cardiac|unconscious", "tone": "beeps" },
+    { "match": "mva|mvc|accident|rescue",               "tone": "warble" },
+    { "match": "structure|working fire",               "tone": "rising" },
+    { "match": "brush|grass",                          "tone": "C:\\StationAlerting\\tones\\brush.wav" }
+  ]
+}
+```
+
+Use **Show raw posts** on the admin page to see the exact call types your CAD sends through IaR. Then adjust the rules.
+
+**Spoken text** example: *"Utility 1. Structure fire. 4 5 2 3 N Y 30, Saranac Lake. Priority 1."*
+The ZIP code and state are dropped, house numbers are read digit by digit, and common abbreviations are expanded
+(`RD` → Road, `MVA` → Motor vehicle accident, …). Add your own with `speech.addressWords` / `speech.typeWords`.
+
+## Reliability and safety
+
+- If the connection to the relay drops, the station keeps trying to reconnect, checking at least every 50 seconds.
+  While it is offline, the display shows a flashing **NOT CONNECTED** banner, and the admin page shows the station **OFFLINE**.
+- Calls sent while a station is offline are delivered when it reconnects. Calls up to 15 minutes old still sound the alert; older ones only appear on the screen.
+- Every delivery is acknowledged. The admin page shows **received / not received** for each station.
+- IaR retries (same `hash`) are ignored. Updates to a call (new comments or units) refresh the screen without re-toning.
+  A unit added later still tones its own station.
+- Dispatch text is passed to Windows text-to-speech through standard input, never as part of a command line. The display inserts it as plain text.
+- Keys and setup codes are compared in constant time. Nothing on a station PC accepts connections from the network:
+  the display is served only on `127.0.0.1`.
+- Logs are kept in `station\data\station.log` on each PC, and in the Cloudflare dashboard (Workers ▸ station-alerting ▸ Logs) for the relay.
+
+## Development
+
+```
+npm install          (from the repository root)
+npm test             (server, station and end-to-end tests)
+```
+
+- Run the relay locally: `cd server && cp config.example.json config.json` (add keys), then `npm start`. Or run `npx wrangler dev` with a `.dev.vars` file containing `IAR_KEY=…` and `ADMIN_KEY=…`.
+- Run a station on any OS: `cd station && node src/index.js config.json`. On non-Windows systems audio is logged instead of played, and the display is at `http://127.0.0.1:8090`.
+- Send the sample call: `curl -X POST "http://localhost:8080/webhook/iar?key=<IAR key>" --data-binary @samples/iar-test.json`
+- The relay can also be self-hosted with Node or Docker (`server/Dockerfile`) behind any HTTPS reverse proxy.
+
+Layout:
+
+```
+server/src/relay.js     relay core: webhook, routing, replay, admin API (shared by both runtimes)
+server/src/iar.js       IamResponding payload → normalized incident
+server/src/routing.js   which stations get which call
+server/src/worker.js    Cloudflare Worker + Durable Object runtime
+server/src/node.js      Node.js runtime (self-hosting, tests)
+station/src/            connection, alerter, audio (tones/ramp), shelly, speech, display server
+station/public/         full-screen display
+station/scripts/        Windows installer, runner, text-to-speech/playback helpers
+```

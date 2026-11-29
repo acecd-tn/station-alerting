@@ -1,0 +1,48 @@
+{
+  "callers": [
+    {
+      "name": "Test Caller",
+      "phoneNumber": "555-555-5555"
+    }
+  ],
+  "comments": [
+    {
+      "createdAt": "2026-02-25T11:52:17.321399-05:00",
+      "createdAtISO": "2026-02-25T16:52:17.321383",
+      "message": "TEST EVENT: External integration validation payload. No real incident."
+    }
+  ],
+  "details": {
+    "agency": "Integration Test Agency",
+    "closed": false,
+    "createdAt": "2026-02-25T11:51:46.944527-05:00",
+    "createdAtISO": "2026-02-25T16:51:46.944516",
+    "dispatchedAt": "2026-02-25T11:52:02.135074-05:00",
+    "id": "1772038306",
+    "source": "fake-incident-sender",
+    "status": "Open",
+    "updatedAt": "2026-02-25T11:52:17.321444-05:00",
+    "updatedAtISO": "2026-02-25T16:52:17.321441"
+  },
+  "hash": "NIMEPIioxUcV7mwkEaOHxsLfdakE/IKYFhm0/Twe6mY=",
+  "headers": {
+    "address": "4523 NY-30 12983 SARANAC LAKE NY",
+    "approximatedLocation": false,
+    "coordinates": "44.3039,-74.3590",
+    "latitude": 44.3039,
+    "longitude": -74.359,
+    "priority": "1",
+    "type": "Test"
+  },
+  "plainText": "Incident: \n\tNature: : test\n\tAddress: : 4523 NY-30 12983 SARANAC LAKE NY\n\tPriority: : 1\n\tCoordinates: : 44.3039,-74.3590\n\tID: : 1772038306\nUnits: Utility 1\nComments: \n\tmessage: TEST EVENT: External integration validation payload. No real incident.\n\tcreatedAt: 2026-02-25T11:52:17.321399-05:00\n",
+  "timestamp": "2026-02-25T16:52:17",
+  "units": [
+    {
+      "createdAt": "2026-02-25T11:52:02.135074-05:00",
+      "createdAtISO": "2026-02-25T16:52:02.135057",
+      "id": "Utility 1",
+      "status": "dispatched",
+      "statusOriginal": "dp"
+    }
+  ]
+}

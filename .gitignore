@@ -1,0 +1,7 @@
+node_modules/
+data/
+config.json
+!config.example.json
+*.log
+.dev.vars
+.wrangler/

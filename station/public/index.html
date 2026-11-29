@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station Alerting</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="offline" class="offline hidden">NOT CONNECTED TO ALERT SERVER — alerts will not be received. Reconnecting…</div>
+
+<section id="idle" class="idle">
+  <header class="idle-head">
+    <div id="station-name" class="station-name"></div>
+    <div id="conn" class="conn"></div>
+  </header>
+  <div class="clock-wrap">
+    <div id="clock" class="clock"></div>
+    <div id="date" class="date"></div>
+  </div>
+  <div class="recent">
+    <h2>Recent calls</h2>
+    <ol id="recent-list"></ol>
+  </div>
+  <footer class="idle-foot">
+    <button id="btn-test" class="btn ghost">Test alert</button>
+  </footer>
+</section>
+
+<section id="alert" class="alert hidden">
+  <header class="alert-head">
+    <div class="alert-type" id="a-type"></div>
+    <div class="alert-meta">
+      <span id="a-priority" class="badge"></span>
+      <span id="a-closed" class="badge closed hidden">CLOSED</span>
+      <span id="a-replay" class="badge hidden">DELAYED DELIVERY</span>
+      <span id="a-elapsed" class="elapsed"></span>
+    </div>
+  </header>
+  <div class="alert-body">
+    <div class="alert-main">
+      <div class="address" id="a-address"></div>
+      <div class="units" id="a-units"></div>
+      <dl class="facts">
+        <div><dt>Dispatched</dt><dd id="a-dispatched"></dd></div>
+        <div><dt>Incident #</dt><dd id="a-id"></dd></div>
+        <div><dt>Agency</dt><dd id="a-agency"></dd></div>
+        <div id="a-callers-wrap" class="hidden"><dt>Caller</dt><dd id="a-callers"></dd></div>
+      </dl>
+      <div class="comments">
+        <h3>Comments</h3>
+        <ul id="a-comments"></ul>
+      </div>
+    </div>
+    <div class="alert-map" id="map-wrap"><div id="map"></div><div id="a-coords" class="coords"></div></div>
+  </div>
+  <footer class="alert-foot">
+    <button id="btn-silence" class="btn">Silence</button>
+    <button id="btn-repeat" class="btn">Repeat voice</button>
+    <button id="btn-clear" class="btn primary">Clear alert</button>
+  </footer>
+</section>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

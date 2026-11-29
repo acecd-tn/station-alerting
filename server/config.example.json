@@ -1,0 +1,8 @@
+{
+  "port": 8080,
+  "publicUrl": "https://alerting.example.org",
+  "dataDir": "data",
+  "iarKey": "change-me-run-npm-run-gen-key",
+  "adminKey": "change-me-run-npm-run-gen-key",
+  "replayWindowMinutes": 15
+}

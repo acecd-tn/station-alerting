@@ -1,0 +1,53 @@
+{
+  "setupCode": "SA1.paste-the-code-from-the-admin-page-here",
+
+  "night": { "start": "22:00", "end": "07:00" },
+
+  "lights": {
+    "durationSeconds": 300,
+    "rampSeconds": 3,
+    "brightness": 100,
+    "nightBrightness": 50,
+    "nightRampSeconds": 6,
+    "devices": [
+      { "name": "Apparatus bay", "host": "192.168.1.50", "password": "", "channels": [0, 1, 2, 3] },
+      { "name": "Bunk room", "host": "192.168.1.51", "password": "", "channels": [0, 1, 2, 3] }
+    ]
+  },
+
+  "audio": {
+    "repeat": 2,
+    "gapSeconds": 3,
+    "toneEveryRepeat": true,
+    "voice": "",
+    "rate": 0,
+    "day": { "startVolume": 0.35, "maxVolume": 1.0, "rampSeconds": 4 },
+    "night": { "startVolume": 0.08, "maxVolume": 0.6, "rampSeconds": 10 }
+  },
+
+  "tones": {
+    "default": "hilo",
+    "test": "chime",
+    "rules": [
+      { "match": "medical|ems|sick|injur|fall|breath|cardiac|chest|stroke|seizure|unconscious|overdose", "tone": "beeps" },
+      { "match": "mva|mvc|accident|crash|vehicle|extrication|rescue", "tone": "warble" },
+      { "match": "structure|working fire|entrapment", "tone": "rising" }
+    ]
+  },
+
+  "speech": {
+    "includePriority": true,
+    "includeFirstComment": false,
+    "spellHouseNumber": true,
+    "addressWords": { "TPKE": "Turnpike" },
+    "typeWords": { "STRUC": "Structure fire" }
+  },
+
+  "display": {
+    "port": 8090,
+    "launchKiosk": true,
+    "alertTimeoutMinutes": 20,
+    "showCallers": false,
+    "showMap": true
+  }
+}

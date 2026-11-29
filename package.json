@@ -1,0 +1,10 @@
+{
+  "name": "station-alerting",
+  "private": true,
+  "description": "Fire station alerting: IamResponding webhook relay server + Windows station alerting client",
+  "workspaces": ["server", "station"],
+  "scripts": {
+    "test": "npm test --workspaces && node --test \"test/*.test.js\""
+  },
+  "engines": { "node": ">=20" }
+}

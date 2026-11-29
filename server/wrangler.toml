@@ -1,0 +1,19 @@
+# Cloudflare deployment for the station alerting relay.
+# See README.md "Deploy the relay to Cloudflare".
+name = "station-alerting"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+
+[[durable_objects.bindings]]
+name = "RELAY"
+class_name = "RelayObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RelayObject"]
+
+[vars]
+REPLAY_WINDOW_MINUTES = "15"
+
+[observability]
+enabled = true

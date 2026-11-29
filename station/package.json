@@ -1,0 +1,13 @@
+{
+  "name": "station-alerting-station",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Station computer: alert tone, text-to-speech, Shelly lighting and dispatch display. No npm dependencies.",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": { "node": ">=22.4" }
+}

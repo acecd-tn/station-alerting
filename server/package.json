@@ -1,0 +1,22 @@
+{
+  "name": "station-alerting-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Relay server: receives IamResponding webhooks and pushes them to station computers (Cloudflare Worker or Node)",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "gen-key": "node src/gen-key.js 2",
+    "deploy": "wrangler deploy",
+    "dev:worker": "wrangler dev",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
