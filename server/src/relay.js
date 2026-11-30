@@ -9,7 +9,7 @@
 // Storage keys: meta, st:<stationId>, ev:<seq>, inc:<incidentId>, raw:<n>
 
 import { normalizeIncident } from './iar.js';
-import { routeIncident, matchedUnits } from './routing.js';
+import { routeIncident, matchedUnits, stationToneOutAt } from './routing.js';
 import { renderAdmin } from './admin.js';
 
 export const PING = '{"type":"ping"}';
@@ -153,8 +153,8 @@ export class Relay {
 
   // ---------- incidents ----------
 
-  _addEvent(kind, incident, deliveries) {
-    const ev = { seq: ++this.seq, at: new Date().toISOString(), kind, incidentId: incident.id, incident, deliveries, acks: {} };
+  _addEvent(kind, incident, deliveries, { at = new Date().toISOString(), toneOut = {} } = {}) {
+    const ev = { seq: ++this.seq, at, kind, incidentId: incident.id, incident, deliveries, toneOut, acks: {} };
     this.events.push(ev);
     this.storage.put(`ev:${pad(ev.seq)}`, ev);
     while (this.events.length > MAX_EVENTS) this.storage.delete(`ev:${pad(this.events.shift().seq)}`);
@@ -179,6 +179,8 @@ export class Relay {
       alert: ev.deliveries[stationId] === 'alert' && !(replay && tooOld),
       replay,
       receivedAt: ev.at,
+      // When this station was toned out: the display's elapsed timer starts here.
+      toneOutAt: (ev.toneOut && ev.toneOut[stationId]) || ev.at,
       matchedUnits: station && ev.kind !== 'test' ? matchedUnits(station, ev.incident) : [],
       incident: ev.incident,
     });
@@ -200,7 +202,12 @@ export class Relay {
     const deliveries = routeIncident([...this.stations.values()], incident, prev);
     const alerted = new Set(prev ? prev.alerted : []);
     for (const [id, d] of Object.entries(deliveries)) if (d === 'alert') alerted.add(id);
-    const rec = { incident, hash: incident.hash, alerted: [...alerted], lastSeen: Date.now() };
+    // Remember when each station was first alerted for this call: the
+    // fallback start time when CAD gives no tone-out time for it.
+    const now = new Date().toISOString();
+    const alertedAt = { ...((prev && prev.alertedAt) || {}) };
+    for (const [id, d] of Object.entries(deliveries)) if (d === 'alert' && !alertedAt[id]) alertedAt[id] = now;
+    const rec = { incident, hash: incident.hash, alerted: [...alerted], alertedAt, lastSeen: Date.now() };
     this.incidents.set(incident.id, rec);
     this.storage.put(`inc:${incident.id}`, rec);
     this._pruneIncidents();
@@ -209,7 +216,12 @@ export class Relay {
       this.log.info(`[relay] incident ${incident.id} agency="${incident.agency}" matched no stations`);
       return { incidentId: incident.id, stations: {} };
     }
-    const ev = this._addEvent(prev ? 'update' : 'new', incident, deliveries);
+    const toneOut = {};
+    for (const id of Object.keys(deliveries)) {
+      const station = this.stations.get(id);
+      toneOut[id] = (station && stationToneOutAt(station, incident)) || alertedAt[id] || now;
+    }
+    const ev = this._addEvent(prev ? 'update' : 'new', incident, deliveries, { at: now, toneOut });
     this.log.info(`[relay] event ${ev.seq} ${incident.id} "${incident.type}" ${JSON.stringify(deliveries)}`);
     this._deliver(ev);
     return { incidentId: incident.id, seq: ev.seq, stations: deliveries };

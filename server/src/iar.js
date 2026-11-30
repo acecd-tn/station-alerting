@@ -56,6 +56,25 @@ export function extractTonedOut(comments) {
   return codes;
 }
 
+const earlier = (a, b) => (!a ? b : !b ? a : Date.parse(b) < Date.parse(a) ? b : a);
+
+// When each agency was toned out (the earliest "XXXX toned out" comment for
+// that code, UTC) and when the "INITIAL TONEOUT" comment was made.
+export function toneOutTimes(comments) {
+  const tonedOutAt = {};
+  let initialToneoutAt = null;
+  for (const c of comments) {
+    if (!c.at) continue;
+    const msg = String(c.message || '');
+    for (const m of msg.matchAll(TONED_OUT)) {
+      const code = m[1].toUpperCase();
+      tonedOutAt[code] = earlier(tonedOutAt[code], c.at);
+    }
+    if (/\bINITIAL\s+TONE\s*-?\s*OUT\b/i.test(msg)) initialToneoutAt = earlier(initialToneoutAt, c.at);
+  }
+  return { tonedOutAt, initialToneoutAt };
+}
+
 function parseCoordinates(headers) {
   let lat = num(headers.latitude);
   let lon = num(headers.longitude);
@@ -157,6 +176,7 @@ export function normalizeIncident(body) {
     units,
     groupedUnits,
     tonedOut: extractTonedOut(comments),
+    ...toneOutTimes(comments), // tonedOutAt: { ACRS: iso, ... }, initialToneoutAt: iso | null
     comments,
     callers,
     plainText: str(body.plainText),

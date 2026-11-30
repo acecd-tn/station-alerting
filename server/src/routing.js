@@ -54,6 +54,20 @@ export function matchedUnits(station, incident) {
   return (mine.length ? mine : incident.units).map((u) => u.id);
 }
 
+// When this station's own agency was toned out: the earliest tone-out of
+// one of its codes, else the CAD's "INITIAL TONEOUT" comment. null if
+// neither is known (the relay then uses the time it alerted the station).
+export function stationToneOutAt(station, incident) {
+  const times = incident.tonedOutAt || {};
+  let best = null;
+  for (const code of list(station.codes)) {
+    for (const [k, t] of Object.entries(times)) {
+      if (norm(k) === code && t && (!best || Date.parse(t) < Date.parse(best))) best = t;
+    }
+  }
+  return best || incident.initialToneoutAt || null;
+}
+
 export function routeIncident(stations, incident, previous) {
   const deliveries = {};
   for (const station of stations) {

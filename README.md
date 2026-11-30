@@ -166,6 +166,12 @@ Use **Show raw posts** on the admin page to see the exact call types your CAD se
 **Times.** IaR's `…ISO` timestamps are UTC and are used whenever present. ISO times without a `Z` are treated as UTC.
 The display shows them in the station PC's local time, or in `display.timeZone` if set.
 
+**Toned Out and the elapsed timer.** Each station's timer starts when *that station* was toned out, not at CAD's
+dispatch time, because law units are often dispatched before fire is toned. The start time is the earliest
+"XXXX toned out" comment for one of the station's agency codes. If there's none, it's the "INITIAL TONEOUT" comment,
+and failing that, the time the relay alerted the station. So an agency toned out three minutes later gets a start
+time three minutes later. The display shows this time as **Toned Out**.
+
 ## Choosing the voice
 
 Stations can read dispatches with either of two voices:

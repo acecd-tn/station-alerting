@@ -205,6 +205,59 @@ test('real CAD payload: routes by toned-out code; later "toned out" adds a stati
   await cc.close();
 });
 
+test('each station gets its own tone-out time; a later agency gets a later start', async () => {
+  const add = async (body) => decode((await (await admin('POST', '/admin/stations', body)).json()).setupCode);
+  const acrs = await add({ name: 'ACRS Bench', codes: 'ACRS' });
+  const avfd = await add({ name: 'Andersonville VFD', codes: 'AVFD' });
+  const all = await add({ name: 'All Calls', agencies: '*' });
+  const [ca, cv, cx] = [await connect(acrs.t), await connect(avfd.t), await connect(all.t)];
+
+  // Real payload: ACRS toned out 19:13:26.139Z; INITIAL TONEOUT moved to 19:13:20Z here.
+  const first = structuredClone(real);
+  first.details.id = 'tone-1';
+  first.hash = 'tone-1a';
+  first.comments[0].createdAtISO = '2026-11-29T19:13:20Z';
+  await postIaR(first);
+  const a1 = await ca.next();
+  assert.equal(a1.alert, true);
+  assert.equal(a1.toneOutAt, '2026-11-29T19:13:26.139Z', 'ACRS: its own tone-out');
+  const x1 = await cx.next();
+  assert.equal(x1.toneOutAt, '2026-11-29T19:13:20Z', 'no code of its own: INITIAL TONEOUT');
+  await assert.rejects(cv.next(300), /timeout/, 'AVFD not toned out yet');
+
+  // AVFD toned out about three minutes later: its own, later start time.
+  const second = structuredClone(first);
+  second.hash = 'tone-1b';
+  second.comments.push({ message: 'AVFD toned out.', createdAtISO: '2026-11-29T19:16:40.5123456Z' });
+  await postIaR(second);
+  const v2 = await cv.next();
+  assert.equal(v2.alert, true);
+  assert.equal(v2.toneOutAt, '2026-11-29T19:16:40.512Z');
+  const a2 = await ca.next();
+  assert.equal(a2.alert, false);
+  assert.equal(a2.toneOutAt, '2026-11-29T19:13:26.139Z', 'ACRS keeps its start on updates');
+  assert.equal((await cx.next()).toneOutAt, '2026-11-29T19:13:20Z');
+
+  // No tone-out comments at all: the time the relay alerted the station,
+  // kept on later updates.
+  const bare = structuredClone(real);
+  bare.details.id = 'tone-2';
+  bare.hash = 'tone-2a';
+  bare.comments = [{ message: 'CALLER ADVISES', createdAtISO: '2026-11-29T19:30:00Z' }];
+  await postIaR(bare);
+  const b1 = await cx.next();
+  assert.equal(b1.toneOutAt, b1.receivedAt);
+  await new Promise((r) => setTimeout(r, 20));
+  const bare2 = structuredClone(bare);
+  bare2.hash = 'tone-2b';
+  bare2.comments.push({ message: 'UNIT ON SCENE', createdAtISO: '2026-11-29T19:35:00Z' });
+  await postIaR(bare2);
+  const b2 = await cx.next();
+  assert.notEqual(b2.receivedAt, b1.receivedAt);
+  assert.equal(b2.toneOutAt, b1.receivedAt, 'update keeps the first alert time');
+  await Promise.all([ca.close(), cv.close(), cx.close()]);
+});
+
 test('state persists to disk', () => {
   ctx.storage.flush();
   const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'relay-state.json'), 'utf8'));

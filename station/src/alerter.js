@@ -80,6 +80,7 @@ export class Alerter extends EventEmitter {
       kind: msg.kind,
       receivedAt: msg.receivedAt || new Date().toISOString(),
       matchedUnits: msg.matchedUnits || [],
+      toneOutAt: msg.toneOutAt || null, // when this station was toned out (from the relay)
     };
     if (msg.kind !== 'test') this._remember(entry);
     this._save();

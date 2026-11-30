@@ -121,3 +121,23 @@ test('toned-out agency codes from comments', () => {
   assert.deepEqual(extractTonedOut(c('INITIAL TONEOUT 14:13:18', 'CALLER ADVISES SMOKE', 'TONED OUT', 'X toned out')), []);
   assert.deepEqual(extractTonedOut(c('E14 toned  out; M22 toned out')), ['E14', 'M22']);
 });
+
+test('tone-out times per agency code and the INITIAL TONEOUT comment (UTC)', () => {
+  const inc = normalizeIncident(real);
+  assert.deepEqual(inc.tonedOutAt, { ACRS: '2026-11-29T19:13:26.139Z', KCFD: '2026-11-29T19:13:18.784Z' });
+  assert.equal(inc.initialToneoutAt, '2026-11-29T19:13:26.139Z');
+
+  const c = (message, createdAtISO) => ({ message, createdAtISO });
+  const t = normalizeIncident({
+    comments: [
+      c('AVFD toned out.', '2026-11-29T19:20:00.5Z'),
+      c('AVFD TONED OUT [RETONE]', '2026-11-29T19:18:00Z'), // earliest wins
+      c('Initial Tone-Out 14:13', '2026-11-29T19:13:00.1234567'), // no Z -> UTC, trimmed
+      c('ACRS toned out.'), // no time: ignored for times, still a code
+    ],
+  });
+  assert.deepEqual(t.tonedOutAt, { AVFD: '2026-11-29T19:18:00Z' });
+  assert.deepEqual(t.tonedOut, ['AVFD', 'ACRS']);
+  assert.equal(t.initialToneoutAt, '2026-11-29T19:13:00.123Z');
+  assert.equal(normalizeIncident({ comments: [c('CALLER ADVISES', '2026-11-29T19:13:00Z')] }).initialToneoutAt, null);
+});

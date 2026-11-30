@@ -80,7 +80,7 @@
     units.replaceChildren();
     for (const u of inc.units || []) units.append(el('span', 'unit' + (mine.has(u.id.toLowerCase()) ? ' mine' : ''), u.id));
 
-    $('a-dispatched').textContent = fmtTime(inc.dispatchedAt || inc.createdAt || a.receivedAt, { seconds: true });
+    $('a-toneout').textContent = fmtTime(toneOutStart(a), { seconds: true });
     $('a-id').textContent = inc.id && !/^(noid|test|local-test)-/.test(inc.id) ? inc.id : '—';
     $('a-agency').textContent = inc.agency || '';
     $('a-agency-wrap').classList.toggle('hidden', !inc.agency);
@@ -180,15 +180,22 @@
     else renderIdle();
   }
 
+  // When this station was toned out (sent by the relay per station), else when
+  // the alert arrived. A time more than 6 h from the alert (clock skew, old
+  // test data) is ignored.
+  function toneOutStart(a) {
+    const t = Date.parse(a.toneOutAt);
+    const alerted = Date.parse(a.alertedAt);
+    if (t > 0 && !(alerted > 0 && Math.abs(alerted - t) > 6 * 3600 * 1000)) return a.toneOutAt;
+    return a.alertedAt || a.receivedAt;
+  }
+
   function tick() {
     const now = new Date();
     $('clock').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: tz() });
     $('date').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: tz() });
     if (state && state.active) {
-      // Use CAD dispatch time, unless it is missing or implausible (clock skew / old test data).
-      let start = Date.parse(state.active.incident.dispatchedAt);
-      const alerted = Date.parse(state.active.alertedAt);
-      if (!(start > 0) || Math.abs(alerted - start) > 6 * 3600 * 1000) start = alerted;
+      const start = Date.parse(toneOutStart(state.active));
       const s = Math.max(0, Math.floor((now - start) / 1000));
       const h = Math.floor(s / 3600);
       const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');

@@ -135,6 +135,8 @@ test('real CAD payload: toned-out code routes it; display gets new fields; speec
   assert.equal(inc.subtype, 'STRUCTURE FIRE -- RESIDENTIAL');
   assert.equal(inc.dispatchedAt, '2026-11-29T19:13:18.662Z');
   assert.deepEqual(inc.tonedOut, ['ACRS', 'KCFD']);
+  // Timer starts at this station's own tone-out (ACRS), not dispatchedAt (19:13:18.662Z).
+  assert.equal(s.active.toneOutAt, '2026-11-29T19:13:26.139Z');
   await until(async () => station.output.includes('would say: M22. FIRE, STRUCTURE. MAPLE RIDGE BAPTIST CHURCH. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. Cross streets EMORY Road and TAZEWELL PIKE. Priority 2.'));
   await until(async () => shellyCalls.length >= 4);
 });

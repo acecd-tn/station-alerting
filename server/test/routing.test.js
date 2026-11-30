@@ -64,3 +64,14 @@ test('matched units for a code station are the units of that agency', () => {
   assert.deepEqual(matchedUnits(codeStations[1], real(['CVFD'], units)), ['E14', 'M22', 'B7']);
   assert.deepEqual(matchedUnits(codeStations[1], real(['ACRS'], units)), []);
 });
+
+test('station tone-out time: own code first, else INITIAL TONEOUT, else null', async () => {
+  const { stationToneOutAt } = await import('../src/routing.js');
+  const inc = { tonedOutAt: { ACRS: '2026-11-29T19:13:26.139Z', AVFD: '2026-11-29T19:16:40Z', KCFD: '2026-11-29T19:13:18.784Z' }, initialToneoutAt: '2026-11-29T19:13:20Z' };
+  assert.equal(stationToneOutAt({ codes: ['acrs'] }, inc), '2026-11-29T19:13:26.139Z');
+  assert.equal(stationToneOutAt({ codes: ['AVFD'] }, inc), '2026-11-29T19:16:40Z');
+  assert.equal(stationToneOutAt({ codes: ['AVFD', 'KCFD'] }, inc), '2026-11-29T19:13:18.784Z', 'earliest of its codes');
+  assert.equal(stationToneOutAt({ codes: ['CVFD'] }, inc), '2026-11-29T19:13:20Z', 'not toned out: INITIAL TONEOUT');
+  assert.equal(stationToneOutAt({ agencies: ['*'] }, inc), '2026-11-29T19:13:20Z');
+  assert.equal(stationToneOutAt({ agencies: ['*'] }, { tonedOutAt: {}, initialToneoutAt: null }), null);
+});
