@@ -81,20 +81,23 @@
       const li = el('li');
       li.append(el('span', 'ct', fmtTime(c.at)), document.createTextNode(c.message));
       cl.append(li);
-    const box = cl.parentElement;              // the .comments container
-      cl.classList.remove('scrolling');
-    requestAnimationFrame(() => {
-    const avail = box.clientHeight - cl.offsetTop;
-    if (cl.scrollHeight <= avail) return;    // fits: no scrolling
-    const shift = cl.scrollHeight + 8;       // one full copy plus the gap
-      [...cl.children].forEach((li) => cl.append(li.cloneNode(true)));  // second copy for the seamless loop
-      cl.style.setProperty('--shift', shift + 'px');
-      cl.style.setProperty('--dur', Math.max(15, shift / 25) + 's');    // about 25 px per second
-      cl.classList.add('scrolling');
-});
-});
     }
     if (!comments.length) cl.append(el('li', null, 'No comments'));
+
+    // If the comments don't fit, scroll them slowly in a seamless loop.
+    const box = cl.parentElement; // the .comments container
+    cl.classList.remove('scrolling');
+    requestAnimationFrame(() => {
+      const avail = box.clientHeight - cl.offsetTop;
+      if (cl.scrollHeight <= avail) return; // fits: no scrolling
+      const originals = [...cl.children];
+      originals.forEach((li) => cl.append(li.cloneNode(true))); // second copy for the seamless loop
+      // Distance from the first item to its copy = one full list plus the gap.
+      const shift = cl.children[originals.length].offsetTop - originals[0].offsetTop;
+      cl.style.setProperty('--shift', shift + 'px');
+      cl.style.setProperty('--dur', Math.max(15, shift / 25) + 's'); // about 25 px per second
+      cl.classList.add('scrolling');
+    });
 
     renderMap(inc);
   }

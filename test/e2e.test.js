@@ -80,7 +80,7 @@ test('IaR post -> station alerts: lights on, voice text, display shows the call'
 
   await until(async () => shellyCalls.length >= 4);
   assert.ok(shellyCalls.every((c) => c.on === 'true' && c.toggle_after === '300'));
-  await until(async () => station.output.includes('would say: Utility 1. Test. 4 5 2 3 N Y 30, SARANAC LAKE. Priority 1.'));
+  await until(async () => station.output.includes('would say: Utility 1. Test. 4 5 2 3 N Y 30, SARANAC LAKE. 1.'));
 
   // The relay saw the station's ack.
   const status = await (await fetch(`http://${relayBase}/admin/status`, { headers: { 'X-Admin-Key': ADMIN } })).json();

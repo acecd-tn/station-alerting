@@ -63,7 +63,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 .comments ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .comments li { background: var(--panel); border-left: 4px solid var(--red); padding: .6rem .8rem; font-size: 1.4rem; border-radius: 0 6px 6px 0; }
 .comments li .ct { display: block; color: var(--muted); font-size: .9rem; margin-bottom: .15rem; }
-.comments { position: relative; overflow: hidden; }
+.comments { position: relative; overflow: hidden; flex: 1 1 auto; } /* take the rest of the column so long lists overflow and scroll */
+.comments h3 { position: relative; z-index: 1; background: var(--bg); margin: 0; padding-bottom: .4rem; } /* stays above the scrolling list */
 .comments ul.scrolling { animation: comments-scroll var(--dur) linear infinite; }
 @keyframes comments-scroll {
   0%, 8%  { transform: translateY(0); }                      /* hold on newest */

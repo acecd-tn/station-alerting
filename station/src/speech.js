@@ -90,7 +90,7 @@ export function buildSpeech(msg, cfg = {}) {
     pieces.push(`${expandWords(inc.type || 'Unknown call type', typeWords)}.`);
     const addr = speakableAddress(inc.address, cfg, addressWords);
     if (addr) pieces.push(`${addr}.`);
-    if (cfg.includePriority !== false && inc.priority) pieces.push(` ${inc.priority}.`);
+    if (cfg.includePriority !== false && inc.priority) pieces.push(`${inc.priority}.`);
     if (cfg.includeFirstComment && inc.comments[0]) pieces.push(inc.comments[0].message);
   }
   return pieces.join(' ');

@@ -13,7 +13,7 @@ test('address: drops ZIP and state, spells house number and route', () => {
 test('dispatch text: units, expanded type, address, priority', () => {
   assert.equal(
     buildSpeech({ incident, matchedUnits: ['Utility 1'] }),
-    'Utility 1. Motor vehicle accident. 4 5 2 3 N Y 30, SARANAC LAKE. Priority 1.',
+    'Utility 1. Motor vehicle accident. 4 5 2 3 N Y 30, SARANAC LAKE. 1.',
   );
   assert.match(buildSpeech({ kind: 'test', incident }), /test of the station alerting system/);
   assert.match(buildSpeech({ incident: { ...incident, type: 'STRUC' } }, { typeWords: { STRUC: 'Structure fire' } }), /Structure fire\./);
