@@ -57,7 +57,11 @@
   function renderAlert() {
     const a = state.active;
     const inc = a.incident;
-    $('a-type').textContent = inc.type || 'DISPATCH';
+    const typeText = inc.type || 'DISPATCH';
+    $('a-type').textContent = typeText;
+    // Smaller lettering for long natures so they fit in about two lines.
+    $('a-type').classList.toggle('long', typeText.length > 24 && typeText.length <= 40);
+    $('a-type').classList.toggle('xlong', typeText.length > 40);
     $('a-priority').textContent = inc.priority;
     $('a-closed').classList.toggle('hidden', !inc.closed);
     $('a-replay').classList.toggle('hidden', !a.replay);

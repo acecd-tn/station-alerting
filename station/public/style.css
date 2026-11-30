@@ -42,8 +42,13 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 .alert { display: grid; grid-template-rows: auto 1fr auto; height: 100%; }
 .alert-head { background: var(--red); padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; animation: flash 1s steps(1) 10; }
 @keyframes flash { 50% { background: var(--red-deep); } }
-.alert-title { min-width: 0; }
-.alert-type { font-size: 4.5rem; font-weight: 800; text-transform: uppercase; line-height: 1.05; }
+/* The call type takes only the room left beside the priority and timer, and
+   wraps even inside long words, so it can never push the timer off screen. */
+.alert-title { flex: 1 1 auto; min-width: 0; }
+.alert-type { font-size: 4.5rem; font-weight: 800; text-transform: uppercase; line-height: 1.05; overflow-wrap: anywhere; }
+.alert-type.long { font-size: 3.6rem; }
+.alert-type.xlong { font-size: 2.9rem; }
+.alert-subtype { overflow-wrap: anywhere; }
 .alert-subtype { font-size: 1.9rem; font-weight: 600; text-transform: uppercase; opacity: .92; margin-top: .25rem; }
 .alert-meta { display: flex; gap: .75rem; align-items: center; flex-shrink: 0; }
 .badge { background: rgba(0,0,0,.35); padding: .35rem .8rem; border-radius: 6px; font-weight: 700; font-size: 1.3rem; }
