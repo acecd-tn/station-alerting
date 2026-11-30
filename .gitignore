@@ -5,3 +5,5 @@ config.json
 *.log
 .dev.vars
 .wrangler/
+station/tools/
+station/voices/

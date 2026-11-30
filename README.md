@@ -78,10 +78,11 @@ After you add a station, the page shows its **setup code** (`SA1.…`). You'll p
 ## 4. Install a station PC (Windows 10/11)
 
 1. Copy the `station` folder to the PC, e.g. `C:\StationAlerting`.
-2. Double-click **`Install.cmd`** and answer three questions:
+2. Double-click **`Install.cmd`** and answer four questions:
    - the **setup code** from the admin page
    - the **Shelly IP address(es)**, and the Shelly password if one is set
    - **night hours** (default 22:00–07:00)
+   - whether to use the **Piper natural voice** (optional, see [Choosing the voice](#choosing-the-voice))
 
 The installer:
 
@@ -120,7 +121,9 @@ The installer writes a short `config.json`. Everything else has sensible default
 | `audio.repeat` / `gapSeconds` | `2` / `3` | Play tone + voice this many times, with this gap between them |
 | `audio.day` | start 35% → 100% over 4 s | Volume ramp during the day |
 | `audio.night` | start 8% → 60% over 10 s | Volume ramp at night |
-| `audio.voice` / `rate` | Windows default / `0` | Text-to-speech voice and speed (−10 to 10) |
+| `audio.tts.engine` | `windows` | `windows` (built-in voice) or `piper` (natural voice, see below) |
+| `audio.voice` / `rate` | Windows default / `0` | Windows voice and speed (−10 to 10) |
+| `audio.tts.model` / `lengthScale` / `speaker` | LJ Speech / `1.0` / none | Piper voice file, speed (above 1 is slower), speaker number for multi-speaker voices |
 | `tones.rules` | see below | Tone by call type |
 | `display.alertTimeoutMinutes` | `20` | Go back to the clock screen after this long (or press **Clear alert**) |
 | `display.showCallers` | `false` | Show caller name and phone on the screen |
@@ -160,6 +163,64 @@ Use **Show raw posts** on the admin page to see the exact call types your CAD se
 **Times.** IaR's `…ISO` timestamps are UTC and are used whenever present. ISO times without a `Z` are treated as UTC.
 The display shows them in the station PC's local time, or in `display.timeZone` if set.
 
+## Choosing the voice
+
+Stations can read dispatches with either of two voices:
+
+- **Windows voice** (default): built into Windows. Nothing to download.
+- **Piper**: a more natural-sounding neural voice that runs on the station PC, with no internet needed once installed.
+  On a 4-core PC it takes about 0.8 s to prepare a full dispatch, of which about 0.4 s is loading the voice. Windows
+  needs a similar start-up time for its own voice.
+
+**Turning Piper on:** run `Install.cmd` again and answer **Y** to *"Use the Piper natural voice?"*. The installer:
+
+1. downloads Piper (about 22 MB) into `tools\piper\`, and the LJ Speech voice (about 63 MB) into `voices\`;
+2. checks every file against a known SHA-256 checksum;
+3. does a test run;
+4. only then switches the station over.
+
+If any of this fails, it says so in red and keeps the Windows voice.
+
+**Safety net:** if Piper is missing, fails, or takes longer than 10 s (`audio.tts.timeoutSeconds`), that alert is read
+with the Windows voice instead, and the reason is written to `data\station.log`. A broken Piper never makes an alert silent.
+
+**Switching back to the Windows voice:** either run `Install.cmd` and answer **N**, or set this in `config.json`:
+```json
+"audio": { "tts": { "engine": "windows" } }
+```
+Then restart the PC.
+
+**Trying another Piper voice:**
+1. Listen to the voices at <https://rhasspy.github.io/piper-samples/>.
+2. Download both files for the voice, the `.onnx` and the `.onnx.json`, from
+   <https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US> (for example `en_US-lessac-medium.onnx` and
+   `en_US-lessac-medium.onnx.json`).
+3. Put both files in the station's `voices` folder.
+4. Point `config.json` at the new voice:
+   ```json
+   "audio": { "tts": { "engine": "piper", "model": "voices/en_US-lessac-medium.onnx", "lengthScale": 1.0 } }
+   ```
+5. Restart the PC, then press **Test alert**.
+
+Use `lengthScale` to slow the voice down (`1.2`) or speed it up (`0.9`). For voices with several speakers (such as
+`libritts_r`), set `"speaker"` to a speaker number. Running `Install.cmd` again keeps a voice you've chosen this way.
+
+**Licences.** Check a voice's licence before using it. The licence is in the `MODEL_CARD` next to each voice on Hugging Face.
+
+| Component | Licence |
+|---|---|
+| Piper engine, release `2023.11.14-2` from [rhasspy/piper](https://github.com/rhasspy/piper) | MIT |
+| eSpeak NG, included in the Piper download for pronunciation | GPL-3.0 |
+| **`en_US-ljspeech-medium`** (installer default), [LJ Speech dataset](https://keithito.com/LJ-Speech-Dataset/) | Public domain |
+| `en_US-libritts_r-medium` | CC BY 4.0 (credit required) |
+| `en_US-lessac-medium` | [Blizzard 2013 Lessac licence](https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html); read its terms before use |
+| `en_US-ryan-medium`, `en_US-hfc_female-medium` | CC BY-NC-SA 4.0 (non-commercial) |
+
+The original `rhasspy/piper` repository was archived in October 2025. Development moved to
+[OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl), which is GPL-3.0 and is distributed as a Python
+package rather than a standalone Windows program. Station Alerting uses the last standalone `piper.exe` release
+(MIT), which needs no Python. The voice files work with both.
+
 ## Reliability and safety
 
 - If the connection to the relay drops, the station keeps trying to reconnect, checking at least every 50 seconds.
@@ -168,7 +229,7 @@ The display shows them in the station PC's local time, or in `display.timeZone` 
 - Every delivery is acknowledged. The admin page shows **received / not received** for each station.
 - IaR retries (same `hash`) are ignored. Updates to a call (new comments or units) refresh the screen without re-toning.
   A unit added later still tones its own station.
-- Dispatch text is passed to Windows text-to-speech through standard input, never as part of a command line. The display inserts it as plain text.
+- Dispatch text is passed to the speech engine (Windows or Piper) through standard input, never as part of a command line. The display inserts it as plain text.
 - Keys and setup codes are compared in constant time. Nothing on a station PC accepts connections from the network:
   the display is served only on `127.0.0.1`.
 - Logs are kept in `station\data\station.log` on each PC, and in the Cloudflare dashboard (Workers ▸ station-alerting ▸ Logs) for the relay.

@@ -29,8 +29,18 @@ export const DEFAULTS = {
     repeat: 2, // tone + voice, this many times
     gapSeconds: 3, // silence between repeats
     toneEveryRepeat: true,
-    voice: '', // blank = Windows default voice, e.g. "Microsoft Zira Desktop"
-    rate: 0, // speaking speed, -10 (slow) .. 10 (fast)
+    // Text-to-speech engine: "windows" (built in) or "piper" (natural voice,
+    // installed by Install.cmd). Piper falls back to Windows if it fails.
+    tts: {
+      engine: 'windows',
+      piper: 'tools/piper/piper.exe',
+      model: 'voices/en_US-ljspeech-medium.onnx',
+      lengthScale: 1.0, // Piper speaking speed: >1 slower, <1 faster
+      speaker: null, // for multi-speaker Piper voices only
+      timeoutSeconds: 10,
+    },
+    voice: '', // Windows voice; blank = default, e.g. "Microsoft Zira Desktop"
+    rate: 0, // Windows voice speed, -10 (slow) .. 10 (fast)
     day: { startVolume: 0.35, maxVolume: 1.0, rampSeconds: 4 },
     night: { startVolume: 0.08, maxVolume: 0.6, rampSeconds: 10 },
   },
@@ -119,6 +129,15 @@ export function resolveConfig(raw, dir = process.cwd()) {
   cfg.tones.default = resolveTone(cfg.tones.default);
   cfg.tones.test = resolveTone(cfg.tones.test);
   cfg.tones.rules = (cfg.tones.rules || []).map((r) => ({ ...r, tone: resolveTone(r.tone) }));
+  // Piper paths are relative to the station folder, like tone files.
+  const tts = cfg.audio.tts;
+  if (tts.piper) tts.piper = path.resolve(dir, tts.piper);
+  if (tts.model) tts.model = path.resolve(dir, tts.model);
+  if (!['windows', 'piper'].includes(tts.engine)) {
+    // A voice setting must never stop the station from alerting.
+    console.warn(`[config] unknown audio.tts.engine "${tts.engine}"; using the Windows voice`);
+    tts.engine = 'windows';
+  }
 
   if (!/^wss?:\/\//.test(cfg.serverUrl)) problems.push('setupCode is missing (paste the code from the relay admin page)');
   if (!cfg.token) problems.push('setupCode is missing (paste the code from the relay admin page)');

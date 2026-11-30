@@ -19,6 +19,14 @@
     "repeat": 2,
     "gapSeconds": 3,
     "toneEveryRepeat": true,
+    "tts": {
+      "engine": "windows",
+      "piper": "tools/piper/piper.exe",
+      "model": "voices/en_US-ljspeech-medium.onnx",
+      "lengthScale": 1.0,
+      "speaker": null,
+      "timeoutSeconds": 10
+    },
     "voice": "",
     "rate": 0,
     "day": { "startVolume": 0.35, "maxVolume": 1.0, "rampSeconds": 4 },

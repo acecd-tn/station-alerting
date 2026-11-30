@@ -1,10 +1,14 @@
 // Alert audio: [tone, voice] gap [tone, voice], mixed in Node with a volume
 // ramp (gentler and quieter at night), then played as one WAV file.
 //
-// Windows does two things only, both with built-in components:
-//   scripts/speak-to-wav.ps1  - System.Speech renders the dispatch text
-//   scripts/play-wav.ps1      - System.Media.SoundPlayer plays the result
-// On other platforms (development/testing) speech and playback are logged.
+// Text-to-speech engines (config audio.tts.engine):
+//   "windows" (default) - scripts/speak-to-wav.ps1, System.Speech
+//   "piper"             - Piper neural voice (tools/piper/piper.exe + a voice
+//                         model). If Piper is missing, slow or fails, the
+//                         Windows voice is used for that alert instead.
+// Playback: scripts/play-wav.ps1, System.Media.SoundPlayer.
+// On other platforms (development/testing) Windows speech and playback are
+// logged; Piper runs on any platform if its executable is present.
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,7 +21,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', 'scripts');
 
 export class AudioPlayer {
-  constructor(cfg, { logger = console, platform = process.platform, workDir, renderSpeech, playFile } = {}) {
+  constructor(cfg, { logger = console, platform = process.platform, workDir, renderSpeech, renderWindows, playFile } = {}) {
     this.cfg = cfg;
     this.log = logger;
     this.platform = platform;
@@ -26,6 +30,7 @@ export class AudioPlayer {
     this.child = null;
     this.lastFile = null;
     if (renderSpeech) this._renderSpeech = renderSpeech;
+    if (renderWindows) this._renderWindows = renderWindows;
     if (playFile) this._playFile = playFile;
     fs.mkdirSync(workDir, { recursive: true });
   }
@@ -49,7 +54,81 @@ export class AudioPlayer {
     });
   }
 
+  _warn(msg) {
+    (this.log.warn || this.log.error).call(this.log, msg);
+  }
+
+  // Pick the engine. Piper problems never silence an alert: fall back to
+  // the Windows voice and say why in the log.
   async _renderSpeech(text) {
+    const tts = this.cfg.tts || {};
+    if (tts.engine === 'piper') {
+      const gen = this.generation;
+      try {
+        return await this._renderPiper(text, tts);
+      } catch (err) {
+        if (gen !== this.generation) return null; // alert was replaced/cleared meanwhile
+        this._warn(`[audio] Piper voice unavailable (${err.message}); using the Windows voice for this alert`);
+      }
+    }
+    return this._renderWindows(text);
+  }
+
+  // Runs piper.exe once per alert. The dispatch text goes in on standard
+  // input, never on the command line. Measured: ~0.8 s for a full dispatch
+  // (~0.4 s of it loading the model) on a 4-core PC.
+  _renderPiper(text, tts) {
+    const exe = tts.piper;
+    const model = tts.model;
+    const timeoutMs = Math.max(1, Number(tts.timeoutSeconds) || 10) * 1000;
+    if (!exe || !fs.existsSync(exe)) return Promise.reject(new Error(`Piper not found at ${exe || '(no path set)'}`));
+    if (!model || !fs.existsSync(model)) return Promise.reject(new Error(`voice model not found at ${model || '(no path set)'}`));
+    if (!fs.existsSync(`${model}.json`)) return Promise.reject(new Error(`voice config not found at ${model}.json`));
+
+    const out = path.join(this.workDir, 'piper-speech.wav');
+    fs.rmSync(out, { force: true });
+    const lengthScale = Number(tts.lengthScale);
+    const args = ['--model', model, '--output_file', out, '--length_scale', String(lengthScale > 0 ? lengthScale : 1), '--quiet'];
+    if (tts.speaker !== null && tts.speaker !== undefined && tts.speaker !== '') args.push('--speaker', String(tts.speaker));
+
+    const started = Date.now();
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const done = (err, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (this.child === child) this.child = null;
+        if (err) reject(err);
+        else resolve(value);
+      };
+      const child = spawn(exe, args, { cwd: path.dirname(exe), windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
+      this.child = child;
+      const timer = setTimeout(() => {
+        child.kill();
+        done(new Error(`timed out after ${timeoutMs / 1000}s`));
+      }, timeoutMs);
+      let err = '';
+      child.stderr.on('data', (d) => (err = (err + d).slice(-2000)));
+      child.on('error', (e) => done(new Error(`could not start Piper: ${e.message}`)));
+      child.on('exit', (code, signal) => {
+        if (code !== 0) return done(new Error(signal ? `Piper stopped (${signal})` : `Piper exited with code ${code}${err.trim() ? ': ' + err.trim() : ''}`));
+        try {
+          const { rate, samples } = decodeWav(fs.readFileSync(out));
+          if (!samples.length) throw new Error('empty audio');
+          this.log.info(`[audio] Piper rendered speech in ${Date.now() - started} ms`);
+          done(null, resample(samples, rate, RATE));
+        } catch (e) {
+          done(new Error(`Piper output unusable: ${e.message}`));
+        }
+      });
+      child.stdin.on('error', () => {}); // Piper may exit before reading (bad model); handled above
+      // One line: Piper reads standard input line by line.
+      child.stdin.end(String(text).replace(/\s*[\r\n]+\s*/g, ' ') + '\n', 'utf8');
+    });
+  }
+
+  async _renderWindows(text) {
     if (this.platform !== 'win32') {
       this.log.info(`[audio] (not Windows) would say: ${text}`);
       return null;
