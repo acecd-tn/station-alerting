@@ -35,10 +35,20 @@ const realIncident = {
   crossStreet: 'EMORY RD / TAZEWELL PIKE', units: [{ id: 'E14' }, { id: 'M22' }], comments: [],
 };
 
-test('real payload speech: location name on by default, priority value only, no "dash dash"', () => {
+test('real payload speech: location name and cross street on by default, priority value only, no "dash dash"', () => {
   assert.equal(
     buildSpeech({ incident: realIncident, matchedUnits: ['M22'] }),
-    'M22. FIRE, STRUCTURE. MAPLE RIDGE BAPTIST CHURCH. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. 2.',
+    'M22. FIRE, STRUCTURE. MAPLE RIDGE BAPTIST CHURCH. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. Cross streets EMORY Road and TAZEWELL PIKE. 2.',
+  );
+  // either can be turned off
+  assert.equal(
+    buildSpeech({ incident: realIncident, matchedUnits: ['M22'] }, { includeCrossStreet: false, includeLocationName: false }),
+    'M22. FIRE, STRUCTURE. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. 2.',
+  );
+  // nothing is said when the call has no cross street or location name
+  assert.equal(
+    buildSpeech({ incident: { ...realIncident, crossStreet: '', locationName: '' }, matchedUnits: ['M22'] }),
+    'M22. FIRE, STRUCTURE. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. 2.',
   );
 });
 

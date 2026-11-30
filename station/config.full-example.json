@@ -39,7 +39,7 @@
     "includePriority": true,
     "includeFirstComment": false,
     "includeLocationName": true,
-    "includeCrossStreet": false,
+    "includeCrossStreet": true,
     "includeSubtype": false,
     "spellHouseNumber": true,
     "addressWords": { "TPKE": "Turnpike" },

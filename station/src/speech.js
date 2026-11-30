@@ -123,7 +123,7 @@ export function buildSpeech(msg, cfg = {}) {
     if (cfg.includeLocationName !== false && inc.locationName) pieces.push(`${expandWords(inc.locationName, addressWords)}.`);
     const addr = speakableAddress(inc.address, cfg, addressWords);
     if (addr) pieces.push(`${addr}.`);
-    const cross = cfg.includeCrossStreet ? speakableCross(inc.crossStreet, addressWords) : '';
+    const cross = cfg.includeCrossStreet !== false ? speakableCross(inc.crossStreet, addressWords) : '';
     if (cross) pieces.push(`Cross streets ${cross}.`);
     if (cfg.includePriority !== false && inc.priority) pieces.push(`${inc.priority}.`);
     if (cfg.includeFirstComment && inc.comments[0]) pieces.push(inc.comments[0].message);

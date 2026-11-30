@@ -126,7 +126,7 @@ The installer writes a short `config.json`. Everything else has sensible default
 | `display.showCallers` | `false` | Show caller name and phone on the screen |
 | `display.showMap` | `true` | Show the map; needs internet for the map tiles |
 | `speech.includeLocationName` | `true` | Say the location name (e.g. "Maple Ridge Baptist Church") before the address |
-| `speech.includeCrossStreet` | `false` | Say "Cross streets Emory Road and Tazewell Pike" after the address |
+| `speech.includeCrossStreet` | `true` | Say "Cross streets Emory Road and Tazewell Pike" after the address |
 | `speech.includeSubtype` | `false` | Say the subtype (e.g. "Structure fire, residential") after the call type |
 
 **Tones.** Built-in tones are `hilo` (two-tone), `warble`, `rising`, `beeps` and `chime`. You can also use your own `.wav` file.
@@ -148,7 +148,7 @@ Rules are checked in order against the IaR call type (e.g. `FIRE -- STRUCTURE`).
 Use **Show raw posts** on the admin page to see the exact call types your CAD sends through IaR. Then adjust the rules.
 
 **Spoken text** example, for the real CAD sample (`samples/iar-real.json`):
-*"M22. Fire, structure. Maple Ridge Baptist Church. 4 4 1 7 Maple Ridge Road, Corryton. 2."*
+*"M22. Fire, structure. Maple Ridge Baptist Church. 4 4 1 7 Maple Ridge Road, Corryton. Cross streets Emory Road and Tazewell Pike. 2."*
 
 - The station's own units come first.
 - The ` -- ` in call types becomes a pause.

@@ -53,7 +53,7 @@ export const DEFAULTS = {
     includePriority: true,
     includeFirstComment: false,
     includeLocationName: true, // e.g. "MAPLE RIDGE BAPTIST CHURCH", before the address
-    includeCrossStreet: false, // e.g. "Cross streets EMORY Road and TAZEWELL PIKE", after the address
+    includeCrossStreet: true, // e.g. "Cross streets EMORY Road and TAZEWELL PIKE", after the address
     includeSubtype: false, // e.g. "STRUCTURE FIRE, RESIDENTIAL", after the call type
     spellHouseNumber: true,
     addressWords: {}, // extra street abbreviations, e.g. { "TPKE": "Turnpike" }

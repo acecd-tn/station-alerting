@@ -135,6 +135,6 @@ test('real CAD payload: toned-out code routes it; display gets new fields; speec
   assert.equal(inc.subtype, 'STRUCTURE FIRE -- RESIDENTIAL');
   assert.equal(inc.dispatchedAt, '2026-11-29T19:13:18.662Z');
   assert.deepEqual(inc.tonedOut, ['ACRS', 'KCFD']);
-  await until(async () => station.output.includes('would say: M22. FIRE, STRUCTURE. MAPLE RIDGE BAPTIST CHURCH. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. 2.'));
+  await until(async () => station.output.includes('would say: M22. FIRE, STRUCTURE. MAPLE RIDGE BAPTIST CHURCH. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. Cross streets EMORY Road and TAZEWELL PIKE. 2.'));
   await until(async () => shellyCalls.length >= 4);
 });
