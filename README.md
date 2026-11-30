@@ -157,6 +157,7 @@ Use **Show raw posts** on the admin page to see the exact call types your CAD se
 - The station's own units come first.
 - ` -- ` and `/` in call types become a pause, so `(EMS) SICK/UNKNOWN MEDICAL` is read "E M S, sick, unknown medical", not "slash".
 - The state and ZIP are dropped from addresses, with or without commas.
+- The CAD unit box after `#` is read after a short pause, never as "hash": `2340 CLINTON HWY #PUMP 16` is "2 3 4 0 Clinton Highway, pump 16", `#4B` is "number 4B", and `#APT 4` / `#STE 200` are "apartment 4" / "suite 200". The screen still shows the address exactly as sent.
 - House numbers are read digit by digit.
 - The priority is shown and read exactly as the CAD sends it: `PRIORITY 2` is "Priority 2", and a bare `2` is "2".
 - Common abbreviations are expanded (`RD` → Road, `MVA` → Motor vehicle accident, …). Add your own with `speech.addressWords` / `speech.typeWords`.

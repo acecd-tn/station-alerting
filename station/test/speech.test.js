@@ -107,3 +107,22 @@ test('unit names are used in the spoken alert only; the incident is not changed'
   assert.match(buildSpeech({ incident: msg.incident }, cfg), /^Engine 14, Medic 22, Brush 3\./);
   assert.match(buildSpeech({ incident: msg.incident }, { includeLocationName: false }), /^E14, M22, BR3\./);
 });
+
+test('address unit box after "#": read after a pause, never "hash"', () => {
+  const a = (x) => speakableAddress(x);
+  assert.equal(a('2340 CLINTON HWY #PUMP 16, POWELL, TN 37849'), '2 3 4 0 CLINTON Highway, PUMP 16, POWELL');
+  assert.equal(a('120 MAIN ST #4B, CLINTON, TN 37716'), '1 2 0 MAIN Street, number 4B, CLINTON');
+  assert.equal(a('120 MAIN ST # 4, CLINTON, TN'), '1 2 0 MAIN Street, number 4, CLINTON');
+  assert.equal(a('120 MAIN ST #APT 4, CLINTON, TN'), '1 2 0 MAIN Street, Apartment 4, CLINTON');
+  assert.equal(a('500 OAK RIDGE PIKE #STE 200, OAK RIDGE, TN 37830'), '5 0 0 OAK RIDGE PIKE, Suite 200, OAK RIDGE');
+  assert.equal(a('9 N MAIN ST #LOBBY, CLINTON, TN'), '9 North MAIN Street, LOBBY, CLINTON');
+  assert.equal(a('77 ELM ST#BLDG C RM 12, NORRIS, TN'), '7 7 ELM Street, Building C Room 12, NORRIS');
+  assert.equal(a('77 ELM ST #, NORRIS, TN'), '7 7 ELM Street, NORRIS', 'empty unit box');
+  assert.equal(a('100 MAIN ST #4 37716 CLINTON TN'), '1 0 0 MAIN Street, number 4, CLINTON', 'no commas');
+  for (const x of ['2340 CLINTON HWY #PUMP 16, POWELL, TN 37849', '1 MAIN ST ##3']) assert.doesNotMatch(a(x), /#|hash/i);
+});
+
+test('unit box in the location name and full spoken alert', () => {
+  const msg = { incident: { ...realIncident, address: '2340 CLINTON HWY #PUMP 16, POWELL, TN 37849', locationName: 'PILOT TRAVEL CENTER #1234', crossStreet: '' }, matchedUnits: ['M22'] };
+  assert.equal(buildSpeech(msg), 'M22. FIRE, STRUCTURE. PILOT TRAVEL CENTER, number 1234. 2 3 4 0 CLINTON Highway, PUMP 16, POWELL. Priority 2.');
+});

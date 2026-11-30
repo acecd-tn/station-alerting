@@ -26,6 +26,10 @@ const ADDRESS_WORDS = {
   SE: 'Southeast',
   SW: 'Southwest',
   APT: 'Apartment',
+  STE: 'Suite',
+  BLDG: 'Building',
+  RM: 'Room',
+  FL: 'Floor',
   CO: 'County',
 };
 
@@ -90,8 +94,22 @@ export function speakableAddress(address, opts = {}, words = ADDRESS_WORDS) {
   return finishAddress(a, opts, words);
 }
 
+// CAD's unit box is appended after "#": read it after a pause, never "hash".
+//   "CLINTON HWY #PUMP 16" -> "CLINTON HWY, PUMP 16"
+//   "MAIN ST #4B"          -> "MAIN ST, number 4B"
+//   "MAIN ST #APT 4"       -> "MAIN ST, APT 4" (then APT -> Apartment)
+export function speakableUnitBox(s) {
+  return String(s || '')
+    .replace(/\s*#+\s*(?=\d)/g, ', number ')
+    .replace(/\s*#+\s*/g, ', ')
+    .replace(/,\s*,/g, ',')
+    .replace(/^,\s*/, '')
+    .replace(/,\s*$/, '')
+    .trim();
+}
+
 function finishAddress(a, opts, words) {
-  a = expandWords(a, words);
+  a = expandWords(speakableUnitBox(a), words);
   // Read the house number digit by digit: "4523" -> "4 5 2 3".
   if (opts.spellHouseNumber !== false) {
     a = a.replace(/^(\d{2,6})\b/, (n) => n.split('').join(' '));
@@ -153,7 +171,7 @@ export function buildSpeech(msg, cfg = {}) {
     if (units) pieces.push(`${units}.`);
     pieces.push(`${speakableType(inc.type || 'Unknown call type', typeWords)}.`);
     if (cfg.includeSubtype && inc.subtype) pieces.push(`${speakableType(inc.subtype, typeWords)}.`);
-    if (cfg.includeLocationName !== false && inc.locationName) pieces.push(`${expandWords(inc.locationName, addressWords)}.`);
+    if (cfg.includeLocationName !== false && inc.locationName) pieces.push(`${expandWords(speakableUnitBox(inc.locationName), addressWords)}.`);
     const addr = speakableAddress(inc.address, cfg, addressWords);
     if (addr) pieces.push(`${addr}.`);
     const cross = cfg.includeCrossStreet !== false ? speakableCross(inc.crossStreet, addressWords) : '';
