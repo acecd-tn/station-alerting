@@ -99,7 +99,9 @@
 
   let commentsKey = null;
   let stepTimer = null;
-  const reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // display.commentScroll: "smooth" (default) slides continuously, even when
+  // Windows animation effects are off; "step" jumps one comment every 8 s.
+  const stepMode = () => !!(state && state.display && state.display.commentScroll === 'step');
 
   function renderComments(inc) {
     const cl = $('a-comments');
@@ -121,9 +123,8 @@
       const avail = box.clientHeight - cl.offsetTop;
       if (cl.scrollHeight <= avail) return; // fits: nothing to scroll
       const originals = [...cl.children];
-      if (reduceMotion) {
-        // Windows "animation effects" off: no sliding. Step to the next
-        // comment every 8 seconds instead, newest first, then start over.
+      if (stepMode()) {
+        // Step to the next comment every 8 seconds, newest first, then start over.
         let i = 0;
         stepTimer = setInterval(() => {
           i = (i + 1) % originals.length;

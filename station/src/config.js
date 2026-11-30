@@ -77,6 +77,7 @@ export const DEFAULTS = {
     launchKiosk: true,
     browser: '', // blank = Microsoft Edge
     alertTimeoutMinutes: 20,
+    commentScroll: 'smooth', // long comment lists: "smooth" slide, or "step" (jump one comment every 8 s)
     showCallers: false,
     showMap: true,
     timeZone: '',

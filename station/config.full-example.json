@@ -62,6 +62,7 @@
     "port": 8090,
     "launchKiosk": true,
     "alertTimeoutMinutes": 20,
+    "commentScroll": "smooth",
     "showCallers": false,
     "showMap": true
   }

@@ -128,6 +128,7 @@ The installer writes a short `config.json`. Everything else has sensible default
 | `display.alertTimeoutMinutes` | `20` | Go back to the clock screen after this long (or press **Clear alert**) |
 | `display.showCallers` | `false` | Show caller name and phone on the screen |
 | `display.showMap` | `true` | Show the map; needs internet for the map tiles |
+| `display.commentScroll` | `smooth` | Long comment lists slide smoothly, even with Windows animation effects off. `step` jumps one comment every 8 s instead |
 | `speech.includeLocationName` | `true` | Say the location name (e.g. "Maple Ridge Baptist Church") before the address |
 | `speech.includeCrossStreet` | `true` | Say "Cross streets Emory Road and Tazewell Pike" after the address |
 | `speech.includeSubtype` | `false` | Say the subtype (e.g. "Structure fire, residential") after the call type |
