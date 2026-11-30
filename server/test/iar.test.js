@@ -69,7 +69,7 @@ test('parses the real CAD payload', () => {
   assert.equal(inc.id, '2026055872');
   assert.equal(inc.type, 'FIRE -- STRUCTURE');
   assert.equal(inc.subtype, 'STRUCTURE FIRE -- RESIDENTIAL');
-  assert.equal(inc.priority, '2');
+  assert.equal(inc.priority, 'PRIORITY 2');
   assert.equal(inc.address, '4417 MAPLE RIDGE RD, CORRYTON, TN 37721');
   assert.equal(inc.locationName, 'MAPLE RIDGE BAPTIST CHURCH');
   assert.equal(inc.crossStreet, 'EMORY RD / TAZEWELL PIKE');
@@ -102,9 +102,9 @@ test('timestamps: ISO without Z is UTC, 7-digit fractions trimmed, plain fallbac
   assert.equal(pickTime({ createdAt: '2026-11-29 14:12:05', createdAtISO: '' }, 'createdAt'), '2026-11-29T14:12:05');
 });
 
-test('priority: leading "PRIORITY" stripped', () => {
-  assert.equal(cleanPriority('PRIORITY 2'), '2');
-  assert.equal(cleanPriority('priority: 1'), '1');
+test('priority kept exactly as the CAD sends it', () => {
+  assert.equal(cleanPriority('PRIORITY 2'), 'PRIORITY 2');
+  assert.equal(cleanPriority(' PRIORITY   1 '), 'PRIORITY 1');
   assert.equal(cleanPriority('1'), '1');
   assert.equal(cleanPriority('HIGH'), 'HIGH');
   assert.equal(cleanPriority(undefined), '');

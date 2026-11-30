@@ -151,13 +151,13 @@ Rules are checked in order against the IaR call type (e.g. `FIRE -- STRUCTURE`).
 Use **Show raw posts** on the admin page to see the exact call types your CAD sends through IaR. Then adjust the rules.
 
 **Spoken text** example, for the real CAD sample (`samples/iar-real.json`):
-*"M22. Fire, structure. Maple Ridge Baptist Church. 4 4 1 7 Maple Ridge Road, Corryton. Cross streets Emory Road and Tazewell Pike. 2."*
+*"M22. Fire, structure. Maple Ridge Baptist Church. 4 4 1 7 Maple Ridge Road, Corryton. Cross streets Emory Road and Tazewell Pike. Priority 2."*
 
 - The station's own units come first.
-- The ` -- ` in call types becomes a pause.
+- ` -- ` and `/` in call types become a pause, so `(EMS) SICK/UNKNOWN MEDICAL` is read "E M S, sick, unknown medical", not "slash".
 - The state and ZIP are dropped from addresses, with or without commas.
 - House numbers are read digit by digit.
-- The priority is read as its value only: `PRIORITY 2` becomes "2".
+- The priority is shown and read exactly as the CAD sends it: `PRIORITY 2` is "Priority 2", and a bare `2` is "2".
 - Common abbreviations are expanded (`RD` → Road, `MVA` → Motor vehicle accident, …). Add your own with `speech.addressWords` / `speech.typeWords`.
 
 **Times.** IaR's `…ISO` timestamps are UTC and are used whenever present. ISO times without a `Z` are treated as UTC.

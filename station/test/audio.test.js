@@ -61,6 +61,9 @@ test('tone chosen by call type rules', () => {
   assert.equal(r('EMS -- MEDICAL CALL', ''), 'beeps');
   assert.equal(r('FIRE -- VEHICLE', ''), 'warble');
   assert.equal(r('FIRE -- ALARM', 'COMMERCIAL'), 'hilo');
+  assert.equal(r('(EMS) SICK/UNKNOWN MEDICAL', ''), 'beeps');
+  // "PRIORITY 1" is offered to rules as "P1"
+  assert.equal(chooseTone({ incident: { type: 'ALARM', priority: 'PRIORITY 1' } }, { rules: [{ match: '\\bP1\\b', tone: 'rising' }] }), 'rising');
 });
 
 test('player builds a ramped day/night WAV with speech', async () => {

@@ -30,7 +30,7 @@ test('address with commas: state and ZIP dropped', () => {
 });
 
 const realIncident = {
-  type: 'FIRE -- STRUCTURE', subtype: 'STRUCTURE FIRE -- RESIDENTIAL', priority: '2',
+  type: 'FIRE -- STRUCTURE', subtype: 'STRUCTURE FIRE -- RESIDENTIAL', priority: 'PRIORITY 2',
   address: '4417 MAPLE RIDGE RD, CORRYTON, TN 37721', locationName: 'MAPLE RIDGE BAPTIST CHURCH',
   crossStreet: 'EMORY RD / TAZEWELL PIKE', units: [{ id: 'E14' }, { id: 'M22' }], comments: [],
 };
@@ -38,24 +38,37 @@ const realIncident = {
 test('real payload speech: location name and cross street on by default, priority value only, no "dash dash"', () => {
   assert.equal(
     buildSpeech({ incident: realIncident, matchedUnits: ['M22'] }),
-    'M22. FIRE, STRUCTURE. MAPLE RIDGE BAPTIST CHURCH. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. Cross streets EMORY Road and TAZEWELL PIKE. 2.',
+    'M22. FIRE, STRUCTURE. MAPLE RIDGE BAPTIST CHURCH. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. Cross streets EMORY Road and TAZEWELL PIKE. Priority 2.',
   );
   // either can be turned off
   assert.equal(
     buildSpeech({ incident: realIncident, matchedUnits: ['M22'] }, { includeCrossStreet: false, includeLocationName: false }),
-    'M22. FIRE, STRUCTURE. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. 2.',
+    'M22. FIRE, STRUCTURE. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. Priority 2.',
   );
   // nothing is said when the call has no cross street or location name
   assert.equal(
     buildSpeech({ incident: { ...realIncident, crossStreet: '', locationName: '' }, matchedUnits: ['M22'] }),
-    'M22. FIRE, STRUCTURE. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. 2.',
+    'M22. FIRE, STRUCTURE. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. Priority 2.',
   );
 });
 
 test('speech options: cross street and subtype on, location name off', () => {
   assert.equal(
     buildSpeech({ incident: realIncident, matchedUnits: ['M22'] }, { includeCrossStreet: true, includeSubtype: true, includeLocationName: false }),
-    'M22. FIRE, STRUCTURE. STRUCTURE FIRE, RESIDENTIAL. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. Cross streets EMORY Road and TAZEWELL PIKE. 2.',
+    'M22. FIRE, STRUCTURE. STRUCTURE FIRE, RESIDENTIAL. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. Cross streets EMORY Road and TAZEWELL PIKE. Priority 2.',
   );
-  assert.doesNotMatch(buildSpeech({ incident: { ...realIncident, priority: '2' } }), /priority/i);
+});
+
+test('priority spoken as the CAD sends it', () => {
+  const say = (priority) => buildSpeech({ incident: { ...realIncident, priority }, matchedUnits: ['M22'] }, { includeCrossStreet: false, includeLocationName: false });
+  assert.match(say('PRIORITY 1'), / Priority 1\.$/);
+  assert.match(say('1'), / 1\.$/);
+  assert.doesNotMatch(say('PRIORITY 1'), /Priority Priority|PRIORITY/);
+});
+
+test('slashes in the call type are a pause, not "slash"', () => {
+  const say = (type, subtype = '') => buildSpeech({ incident: { ...realIncident, type, subtype, priority: '' }, matchedUnits: ['M22'] }, { includeCrossStreet: false, includeLocationName: false, includeSubtype: true });
+  assert.equal(say('(EMS) SICK/UNKNOWN MEDICAL'), 'M22. (E M S) SICK, UNKNOWN MEDICAL. 4 4 1 7 MAPLE RIDGE Road, CORRYTON.');
+  assert.equal(say('FALL / INJURY', 'LIFT ASSIST\\NON-INJURY'), 'M22. FALL, INJURY. LIFT ASSIST, NON-INJURY. 4 4 1 7 MAPLE RIDGE Road, CORRYTON.');
+  assert.doesNotMatch(say('(EMS) SICK/UNKNOWN MEDICAL'), /\//);
 });

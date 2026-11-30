@@ -101,8 +101,15 @@ function finishAddress(a, opts, words) {
   return a;
 }
 
-// "FIRE -- STRUCTURE" -> "FIRE, STRUCTURE" (a pause instead of "dash dash")
-const speakableType = (t, words) => expandWords(String(t || '').replace(/\s*-{2,}\s*/g, ', '), words);
+// "FIRE -- STRUCTURE"            -> "FIRE, STRUCTURE"          (not "dash dash")
+// "(EMS) SICK/UNKNOWN MEDICAL"   -> "(E M S) SICK, UNKNOWN MEDICAL" (not "slash")
+const speakableType = (t, words) =>
+  expandWords(
+    String(t || '')
+      .replace(/\s*-{2,}\s*/g, ', ')
+      .replace(/\s*[\/\\]+\s*/g, ', '),
+    words,
+  );
 
 // "EMORY RD / TAZEWELL PIKE" -> "EMORY Road and TAZEWELL PIKE"
 const speakableCross = (x, words) =>
@@ -125,7 +132,8 @@ export function buildSpeech(msg, cfg = {}) {
     if (addr) pieces.push(`${addr}.`);
     const cross = cfg.includeCrossStreet !== false ? speakableCross(inc.crossStreet, addressWords) : '';
     if (cross) pieces.push(`Cross streets ${cross}.`);
-    if (cfg.includePriority !== false && inc.priority) pieces.push(`${inc.priority}.`);
+    // Spoken as sent: "PRIORITY 1" -> "Priority 1."; a bare "1" -> "1."
+    if (cfg.includePriority !== false && inc.priority) pieces.push(`${String(inc.priority).replace(/^priority\b/i, 'Priority')}.`);
     if (cfg.includeFirstComment && inc.comments[0]) pieces.push(inc.comments[0].message);
   }
   return pieces.join(' ');

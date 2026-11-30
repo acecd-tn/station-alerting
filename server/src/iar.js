@@ -36,9 +36,10 @@ export function pickTime(obj, key) {
   return normalizeTime(obj[`${key}ISO`], true) || normalizeTime(obj[key], false);
 }
 
-// "PRIORITY 2" -> "2". We show and speak only the value.
+// Priority is kept exactly as the CAD sends it ("PRIORITY 1", or just "1"),
+// collapsing extra spaces only. It is shown and spoken as-is.
 export function cleanPriority(v) {
-  return str(v).replace(/^priority\b\s*[:#-]?\s*/i, '').trim();
+  return str(v).replace(/\s+/g, ' ');
 }
 
 const TONED_OUT = /\b([A-Z][A-Z0-9]{1,9})\s+toned\s+out\b/gi;

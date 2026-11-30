@@ -182,7 +182,7 @@ test('real CAD payload: routes by toned-out code; later "toned out" adds a stati
   assert.equal(m.alert, true);
   assert.deepEqual(m.matchedUnits, ['M22']);
   assert.deepEqual(m.incident.tonedOut, ['ACRS', 'KCFD']);
-  assert.equal(m.incident.priority, '2');
+  assert.equal(m.incident.priority, 'PRIORITY 2');
   await assert.rejects(cc.next(300));
 
   const upd = structuredClone(real);

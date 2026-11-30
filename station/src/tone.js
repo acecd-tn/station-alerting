@@ -73,7 +73,9 @@ export function chooseTone(msg, tones = {}) {
   // The call type (plus "P<priority>") decides first; the subtype is only
   // consulted when no rule matches the type, so e.g. "FIRE -- STRUCTURE"
   // with subtype "... WITH INJURIES" stays a fire tone.
-  const candidates = [`${inc.type || ''} ${inc.priority ? 'P' + inc.priority : ''}`, inc.subtype || ''];
+  // Priority "PRIORITY 1" (or "1") is also offered as "P1" for rules.
+  const pnum = (String(inc.priority || '').match(/\d+/) || [])[0];
+  const candidates = [`${inc.type || ''} ${inc.priority || ''} ${pnum ? 'P' + pnum : ''}`, inc.subtype || ''];
   for (const text of candidates) {
     if (!text.trim()) continue;
     for (const rule of tones.rules || []) {

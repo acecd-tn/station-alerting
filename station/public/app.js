@@ -36,6 +36,8 @@
   };
 
   function renderIdle() {
+    commentsKey = null;
+    clearInterval(stepTimer);
     $('station-name').textContent = state.station || '';
     const list = $('recent-list');
     list.replaceChildren();
@@ -83,7 +85,27 @@
     $('a-callers-wrap').classList.toggle('hidden', !showCallers);
     if (showCallers) $('a-callers').textContent = inc.callers.map((c) => [c.name, c.phone].filter(Boolean).join(' · ')).join('; ');
 
+    // Rebuild the comments only when they actually change. Call updates
+    // (unit status etc.) re-render the alert often, and rebuilding would
+    // restart the scroll from the top every time.
+    const key = JSON.stringify([inc.id, inc.comments || []]);
+    if (key !== commentsKey) {
+      commentsKey = key;
+      renderComments(inc);
+    }
+
+    renderMap(inc);
+  }
+
+  let commentsKey = null;
+  let stepTimer = null;
+  const reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  function renderComments(inc) {
     const cl = $('a-comments');
+    clearInterval(stepTimer);
+    cl.classList.remove('scrolling');
+    cl.style.transform = '';
     cl.replaceChildren();
     const comments = (inc.comments || []).slice().reverse();
     for (const c of comments) {
@@ -93,13 +115,22 @@
     }
     if (!comments.length) cl.append(el('li', null, 'No comments'));
 
-    // If the comments don't fit, scroll them slowly in a seamless loop.
+    // If the comments don't fit, keep them moving so every one gets shown.
     const box = cl.parentElement; // the .comments container
-    cl.classList.remove('scrolling');
     requestAnimationFrame(() => {
       const avail = box.clientHeight - cl.offsetTop;
-      if (cl.scrollHeight <= avail) return; // fits: no scrolling
+      if (cl.scrollHeight <= avail) return; // fits: nothing to scroll
       const originals = [...cl.children];
+      if (reduceMotion) {
+        // Windows "animation effects" off: no sliding. Step to the next
+        // comment every 8 seconds instead, newest first, then start over.
+        let i = 0;
+        stepTimer = setInterval(() => {
+          i = (i + 1) % originals.length;
+          cl.style.transform = `translateY(${-(originals[i].offsetTop - originals[0].offsetTop)}px)`;
+        }, 8000);
+        return;
+      }
       originals.forEach((li) => cl.append(li.cloneNode(true))); // second copy for the seamless loop
       // Distance from the first item to its copy = one full list plus the gap.
       const shift = cl.children[originals.length].offsetTop - originals[0].offsetTop;
@@ -107,8 +138,6 @@
       cl.style.setProperty('--dur', Math.max(15, shift / 25) + 's'); // about 25 px per second
       cl.classList.add('scrolling');
     });
-
-    renderMap(inc);
   }
 
   function renderMap(inc) {
