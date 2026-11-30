@@ -18,3 +18,34 @@ test('dispatch text: units, expanded type, address, priority', () => {
   assert.match(buildSpeech({ kind: 'test', incident }), /test of the station alerting system/);
   assert.match(buildSpeech({ incident: { ...incident, type: 'STRUC' } }, { typeWords: { STRUC: 'Structure fire' } }), /Structure fire\./);
 });
+
+test('address with commas: state and ZIP dropped', () => {
+  const a = (x) => speakableAddress(x).toLowerCase();
+  assert.equal(a('4417 MAPLE RIDGE RD, CORRYTON, TN 37721'), '4 4 1 7 maple ridge road, corryton');
+  assert.equal(a('4417 MAPLE RIDGE RD, CORRYTON TN 37721'), '4 4 1 7 maple ridge road, corryton');
+  assert.equal(a('4417 MAPLE RIDGE RD, CORRYTON, TN'), '4 4 1 7 maple ridge road, corryton');
+  assert.equal(a('4417 MAPLE RIDGE RD, TN 37721'), '4 4 1 7 maple ridge road');
+  assert.equal(a('120 N MAIN ST, APT 4, CLINTON, TN 37716-1234'), '1 2 0 north main street, apartment 4, clinton');
+  assert.doesNotMatch(a('4417 MAPLE RIDGE RD, CORRYTON, TN 37721'), /\bt n\b|tn|37721/);
+});
+
+const realIncident = {
+  type: 'FIRE -- STRUCTURE', subtype: 'STRUCTURE FIRE -- RESIDENTIAL', priority: '2',
+  address: '4417 MAPLE RIDGE RD, CORRYTON, TN 37721', locationName: 'MAPLE RIDGE BAPTIST CHURCH',
+  crossStreet: 'EMORY RD / TAZEWELL PIKE', units: [{ id: 'E14' }, { id: 'M22' }], comments: [],
+};
+
+test('real payload speech: location name on by default, priority value only, no "dash dash"', () => {
+  assert.equal(
+    buildSpeech({ incident: realIncident, matchedUnits: ['M22'] }),
+    'M22. FIRE, STRUCTURE. MAPLE RIDGE BAPTIST CHURCH. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. 2.',
+  );
+});
+
+test('speech options: cross street and subtype on, location name off', () => {
+  assert.equal(
+    buildSpeech({ incident: realIncident, matchedUnits: ['M22'] }, { includeCrossStreet: true, includeSubtype: true, includeLocationName: false }),
+    'M22. FIRE, STRUCTURE. STRUCTURE FIRE, RESIDENTIAL. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. Cross streets EMORY Road and TAZEWELL PIKE. 2.',
+  );
+  assert.doesNotMatch(buildSpeech({ incident: { ...realIncident, priority: '2' } }), /priority/i);
+});

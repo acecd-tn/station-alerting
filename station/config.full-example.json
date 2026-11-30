@@ -38,6 +38,9 @@
   "speech": {
     "includePriority": true,
     "includeFirstComment": false,
+    "includeLocationName": true,
+    "includeCrossStreet": false,
+    "includeSubtype": false,
     "spellHouseNumber": true,
     "addressWords": { "TPKE": "Turnpike" },
     "typeWords": { "STRUC": "Structure fire" }

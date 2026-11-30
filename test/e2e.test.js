@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { createNodeRelay } from '../server/src/node.js';
 
 const sample = JSON.parse(fs.readFileSync(new URL('../samples/iar-test.json', import.meta.url)));
+const real = JSON.parse(fs.readFileSync(new URL('../samples/iar-real.json', import.meta.url)));
 const IAR = 'iar-key-0123456789abcdefghijkl';
 const ADMIN = 'admin-key-0123456789abcdefghij';
 const quiet = { info() {}, warn() {}, error() {} };
@@ -41,7 +42,7 @@ before(async () => {
   const r = await fetch(`http://${relayBase}/admin/stations`, {
     method: 'POST',
     headers: { 'X-Admin-Key': ADMIN, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: 'Station 1', agencies: 'Integration Test Agency' }),
+    body: JSON.stringify({ name: 'Station 1', agencies: 'Integration Test Agency', codes: 'ACRS' }),
   });
   const { setupCode } = await r.json();
 
@@ -114,4 +115,26 @@ test('station restart does not re-alert, but gets calls missed while down', asyn
   assert.equal(s.active.incident.id, 'missed-1');
   assert.equal(s.active.replay, true);
   assert.ok(!station.output.includes('1772038306'), 'old call not re-alerted');
+});
+
+test('real CAD payload: toned-out code routes it; display gets new fields; speech uses them', async () => {
+  await ui('/api/clear', { method: 'POST', headers: { 'X-Station-UI': '1' } });
+  shellyCalls = [];
+  const res = await fetch(`http://${relayBase}/webhook/iar?key=${IAR}`, { method: 'POST', body: JSON.stringify(real) });
+  assert.deepEqual((await res.json()).stations, { 'station-1': 'alert' });
+
+  const s = await until(async () => {
+    const st = await uiState();
+    return st.active && st.active.incident.id === '2026055872' ? st : null;
+  });
+  const inc = s.active.incident;
+  assert.deepEqual(s.active.matchedUnits, ['M22']);
+  assert.equal(inc.priority, '2');
+  assert.equal(inc.locationName, 'MAPLE RIDGE BAPTIST CHURCH');
+  assert.equal(inc.crossStreet, 'EMORY RD / TAZEWELL PIKE');
+  assert.equal(inc.subtype, 'STRUCTURE FIRE -- RESIDENTIAL');
+  assert.equal(inc.dispatchedAt, '2026-11-29T19:13:18.662Z');
+  assert.deepEqual(inc.tonedOut, ['ACRS', 'KCFD']);
+  await until(async () => station.output.includes('would say: M22. FIRE, STRUCTURE. MAPLE RIDGE BAPTIST CHURCH. 4 4 1 7 MAPLE RIDGE Road, CORRYTON. 2.'));
+  await until(async () => shellyCalls.length >= 4);
 });

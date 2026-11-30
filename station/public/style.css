@@ -42,28 +42,33 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 .alert { display: grid; grid-template-rows: auto 1fr auto; height: 100%; }
 .alert-head { background: var(--red); padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; animation: flash 1s steps(1) 10; }
 @keyframes flash { 50% { background: var(--red-deep); } }
+.alert-title { min-width: 0; }
 .alert-type { font-size: 4.5rem; font-weight: 800; text-transform: uppercase; line-height: 1.05; }
+.alert-subtype { font-size: 1.9rem; font-weight: 600; text-transform: uppercase; opacity: .92; margin-top: .25rem; }
 .alert-meta { display: flex; gap: .75rem; align-items: center; flex-shrink: 0; }
 .badge { background: rgba(0,0,0,.35); padding: .35rem .8rem; border-radius: 6px; font-weight: 700; font-size: 1.3rem; }
 .badge:empty { display: none; }
 .badge.closed { background: #000; }
 .elapsed { font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.alert-body { display: grid; grid-template-columns: 1.15fr 1fr; gap: 1.5rem; padding: 1.5rem 2rem; min-height: 0; }
+.alert-body { display: grid; grid-template-columns: 1.45fr 1fr; gap: 1.5rem; padding: 1.2rem 2rem; min-height: 0; }
 .alert-body.nomap { grid-template-columns: 1fr; }
-.alert-main { display: flex; flex-direction: column; gap: 1.2rem; min-height: 0; overflow: hidden; }
-.address { font-size: 3.4rem; font-weight: 700; line-height: 1.1; }
+.alert-main { display: flex; flex-direction: column; gap: .9rem; min-height: 0; overflow: hidden; }
+.place { display: flex; flex-direction: column; gap: .35rem; }
+.location-name { font-size: 1.9rem; font-weight: 700; color: #ff8a80; text-transform: uppercase; line-height: 1.15; }
+.address { font-size: 3rem; font-weight: 700; line-height: 1.08; }
+.cross { font-size: 1.6rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
 .units { display: flex; flex-wrap: wrap; gap: .6rem; }
-.unit { background: var(--panel); border: 2px solid var(--line); border-radius: 8px; padding: .4rem .9rem; font-size: 1.6rem; font-weight: 700; }
+.unit { background: var(--panel); border: 2px solid var(--line); border-radius: 8px; padding: .3rem .8rem; font-size: 1.5rem; font-weight: 700; }
 .unit.mine { border-color: var(--red); background: rgba(215,38,30,.18); }
-.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .8rem; margin: 0; }
+.facts { display: flex; flex-wrap: wrap; gap: .5rem 2.2rem; margin: 0; }
 .facts dt { font-size: .85rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
-.facts dd { margin: .15rem 0 0; font-size: 1.35rem; }
+.facts dd { margin: .1rem 0 0; font-size: 1.3rem; white-space: nowrap; }
 .comments { min-height: 0; overflow: hidden; }
 .comments h3 { font-size: .85rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0 0 .4rem; }
 .comments ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .comments li { background: var(--panel); border-left: 4px solid var(--red); padding: .6rem .8rem; font-size: 1.4rem; border-radius: 0 6px 6px 0; }
 .comments li .ct { display: block; color: var(--muted); font-size: .9rem; margin-bottom: .15rem; }
-.comments { position: relative; overflow: hidden; flex: 1 1 auto; } /* take the rest of the column so long lists overflow and scroll */
+.comments { position: relative; overflow: hidden; flex: 1 1 auto; min-height: 9rem; } /* take the rest of the column so long lists overflow and scroll */
 .comments h3 { position: relative; z-index: 1; background: var(--bg); margin: 0; padding-bottom: .4rem; } /* stays above the scrolling list */
 .comments ul.scrolling { animation: comments-scroll var(--dur) linear infinite; }
 @keyframes comments-scroll {

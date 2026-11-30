@@ -54,11 +54,23 @@ The relay accepts the JSON body (as in `samples/iar-test.json`). The key can als
 
 ## 3. Add stations (admin page)
 
-For each station, enter a **name** and the **agency** (or agencies) whose calls it should get. The agency must match
-IaR's `details.agency` field exactly. Upper/lower case and extra spaces don't matter. Agencies the relay has seen
-recently are listed under the form and suggested as you type. Use `*` for a station that should get every call. You can
-also list **units**: a call then also goes to the station when one of those units is dispatched, and those units are
-highlighted and read first.
+For each station, enter a **name** and how to recognize its calls. A call goes to a station if **any** of these match:
+
+| Field | Matches | Example |
+|---|---|---|
+| **Agency codes (toned out)** | The CAD's "toned out" comments, e.g. `ACRS toned out.`, `KCFD toned out. [TLHARRIS]`, `CVFD Toned Out`. As a backup, also each unit's `agency` and the agency names in `groupedUnits`. | `ACRS` |
+| **Agencies** | IaR's `details.agency` field (our CAD doesn't always send it). `*` = every call. | `*` |
+| **Units** | A listed unit is dispatched. | `E14, M22` |
+
+**Agency codes are the main routing method for our CAD**, because it doesn't send `details.agency` reliably.
+Codes are not case-sensitive and are stored uppercase. Under the form, **Codes seen recently** lists codes from recent
+calls. Click one to add it to the station. A red outline means the code was seen in a "toned out" comment; the others
+are unit agencies.
+
+**Updates work per station.** When a later update to the same call adds another "XXXX toned out" comment, that
+station gets a full alert with the tone. Stations already alerted for the call only get their screen refreshed. On each
+station's display and in its spoken alert, that station's own units are highlighted and read first (for example `M22`
+for an `ACRS` station).
 
 After you add a station, the page shows its **setup code** (`SA1.…`). You'll paste it into the station installer.
 **New code** replaces a station's code (for example if a PC is replaced). The old code stops working immediately.
@@ -113,9 +125,13 @@ The installer writes a short `config.json`. Everything else has sensible default
 | `display.alertTimeoutMinutes` | `20` | Go back to the clock screen after this long (or press **Clear alert**) |
 | `display.showCallers` | `false` | Show caller name and phone on the screen |
 | `display.showMap` | `true` | Show the map; needs internet for the map tiles |
+| `speech.includeLocationName` | `true` | Say the location name (e.g. "Maple Ridge Baptist Church") before the address |
+| `speech.includeCrossStreet` | `false` | Say "Cross streets Emory Road and Tazewell Pike" after the address |
+| `speech.includeSubtype` | `false` | Say the subtype (e.g. "Structure fire, residential") after the call type |
 
 **Tones.** Built-in tones are `hilo` (two-tone), `warble`, `rising`, `beeps` and `chime`. You can also use your own `.wav` file.
-Rules are checked against the IaR call type, in order:
+Rules are checked in order against the IaR call type (e.g. `FIRE -- STRUCTURE`). If no rule matches the type, the subtype
+(e.g. `STRUCTURE FIRE -- RESIDENTIAL`) is checked the same way:
 
 ```json
 "tones": {
@@ -131,9 +147,18 @@ Rules are checked against the IaR call type, in order:
 
 Use **Show raw posts** on the admin page to see the exact call types your CAD sends through IaR. Then adjust the rules.
 
-**Spoken text** example: *"Utility 1. Structure fire. 4 5 2 3 N Y 30, Saranac Lake. Priority 1."*
-The ZIP code and state are dropped, house numbers are read digit by digit, and common abbreviations are expanded
-(`RD` → Road, `MVA` → Motor vehicle accident, …). Add your own with `speech.addressWords` / `speech.typeWords`.
+**Spoken text** example, for the real CAD sample (`samples/iar-real.json`):
+*"M22. Fire, structure. Maple Ridge Baptist Church. 4 4 1 7 Maple Ridge Road, Corryton. 2."*
+
+- The station's own units come first.
+- The ` -- ` in call types becomes a pause.
+- The state and ZIP are dropped from addresses, with or without commas.
+- House numbers are read digit by digit.
+- The priority is read as its value only: `PRIORITY 2` becomes "2".
+- Common abbreviations are expanded (`RD` → Road, `MVA` → Motor vehicle accident, …). Add your own with `speech.addressWords` / `speech.typeWords`.
+
+**Times.** IaR's `…ISO` timestamps are UTC and are used whenever present. ISO times without a `Z` are treated as UTC.
+The display shows them in the station PC's local time, or in `display.timeZone` if set.
 
 ## Reliability and safety
 

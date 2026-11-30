@@ -43,6 +43,9 @@ export function setupCode(wsUrl, station) {
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
+// Agency codes are compared case-insensitively; store them uppercased, no duplicates.
+const cleanCodes = (v) => [...new Set(cleanList(v).map((c) => c.toUpperCase()))];
+
 const cleanList = (v) =>
   (Array.isArray(v) ? v : String(v || '').split(','))
     .map((s) => String(s).trim())
@@ -108,13 +111,19 @@ export class Relay {
     return null;
   }
 
-  addStation({ name, agencies, units }) {
+  addStation({ name, agencies, units, codes }) {
     name = String(name || '').trim().slice(0, 80);
     if (!name) throw Object.assign(new Error('station name is required'), { status: 400 });
     let id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'station';
     for (let i = 2; this.stations.has(id); i++) id = `${id.replace(/-\d+$/, '')}-${i}`;
-    const station = { id, name, agencies: cleanList(agencies), units: cleanList(units), token: randomToken(), createdAt: new Date().toISOString() };
-    if (!station.agencies.length && !station.units.length) throw Object.assign(new Error('enter at least one agency (or * for all calls)'), { status: 400 });
+    const station = {
+      id, name,
+      codes: cleanCodes(codes), agencies: cleanList(agencies), units: cleanList(units),
+      token: randomToken(), createdAt: new Date().toISOString(),
+    };
+    if (!station.codes.length && !station.agencies.length && !station.units.length) {
+      throw Object.assign(new Error('enter at least one agency code, agency or unit (or * under agencies for all calls)'), { status: 400 });
+    }
     this.stations.set(id, station);
     this.storage.put(`st:${id}`, station);
     return station;
@@ -125,6 +134,7 @@ export class Relay {
     if (!s) return null;
     if (patch.name !== undefined) s.name = String(patch.name).trim().slice(0, 80) || s.name;
     if (patch.agencies !== undefined) s.agencies = cleanList(patch.agencies);
+    if (patch.codes !== undefined) s.codes = cleanCodes(patch.codes);
     if (patch.units !== undefined) s.units = cleanList(patch.units);
     if (patch.newToken) {
       s.token = randomToken();
@@ -260,21 +270,34 @@ export class Relay {
 
   status(wsUrl) {
     const agenciesSeen = new Map();
+    const codesSeen = new Map(); // code -> [lastSeen, tonedOut?]
+    const seeCode = (code, t, toned) => {
+      const prev = codesSeen.get(code) || [0, false];
+      codesSeen.set(code, [Math.max(prev[0], t), prev[1] || toned]);
+    };
     for (const { incident, lastSeen } of this.incidents.values()) {
       if (incident.agency) agenciesSeen.set(incident.agency, Math.max(agenciesSeen.get(incident.agency) || 0, lastSeen));
+      for (const c of incident.tonedOut || []) seeCode(c, lastSeen, true);
+      for (const u of incident.units || []) if (u.agency) seeCode(u.agency.toUpperCase(), lastSeen, false);
+      for (const k of Object.keys(incident.groupedUnits || {})) seeCode(k.toUpperCase(), lastSeen, false);
     }
     return {
       serverTime: new Date().toISOString(),
       seq: this.seq,
       stations: [...this.stations.values()].map((s) => ({
-        id: s.id, name: s.name, agencies: s.agencies, units: s.units,
+        id: s.id, name: s.name, codes: s.codes || [], agencies: s.agencies, units: s.units,
         connections: this.sockets.count(s.id), lastSeen: this.sockets.lastSeen(s.id),
         setupCode: wsUrl ? setupCode(wsUrl, s) : undefined,
       })),
       agenciesSeen: [...agenciesSeen.entries()].sort((a, b) => b[1] - a[1]).map(([a]) => a),
+      // Toned-out codes first (the primary signal), then unit agencies; newest first.
+      codesSeen: [...codesSeen.entries()]
+        .sort((a, b) => b[1][1] - a[1][1] || b[1][0] - a[1][0])
+        .map(([code, [, tonedOut]]) => ({ code, tonedOut })),
       events: this.events.slice(-50).reverse().map((e) => ({
         seq: e.seq, at: e.at, kind: e.kind, incidentId: e.incidentId, type: e.incident.type, agency: e.incident.agency,
-        address: e.incident.address, units: e.incident.units.map((u) => u.id), deliveries: e.deliveries, acks: e.acks,
+        address: e.incident.address, units: e.incident.units.map((u) => u.id), tonedOut: e.incident.tonedOut || [],
+        deliveries: e.deliveries, acks: e.acks,
       })),
     };
   }

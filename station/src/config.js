@@ -36,7 +36,8 @@ export const DEFAULTS = {
   },
 
   // Tone by call type. "match" is checked against the IaR call type (and
-  // "P<priority>"), first match wins. Tones: hilo, warble, rising, beeps,
+  // "P<priority>"), first match wins; if nothing matches the type, the
+  // subtype is checked the same way. Tones: hilo, warble, rising, beeps,
   // chime, or a path to your own .wav file.
   tones: {
     default: 'hilo',
@@ -51,6 +52,9 @@ export const DEFAULTS = {
   speech: {
     includePriority: true,
     includeFirstComment: false,
+    includeLocationName: true, // e.g. "MAPLE RIDGE BAPTIST CHURCH", before the address
+    includeCrossStreet: false, // e.g. "Cross streets EMORY Road and TAZEWELL PIKE", after the address
+    includeSubtype: false, // e.g. "STRUCTURE FIRE, RESIDENTIAL", after the call type
     spellHouseNumber: true,
     addressWords: {}, // extra street abbreviations, e.g. { "TPKE": "Turnpike" }
     typeWords: {}, // extra call-type abbreviations, e.g. { "STRUC": "Structure fire" }

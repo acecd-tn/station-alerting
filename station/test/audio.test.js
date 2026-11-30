@@ -53,6 +53,14 @@ test('tone chosen by call type rules', () => {
   assert.equal(t('Alarm'), 'hilo');
   assert.equal(t('x', 'test'), 'chime');
   assert.equal(chooseTone({ incident: { type: 'x' } }, { rules: [{ match: '(', tone: 'beeps' }] }), 'hilo');
+  // Real CAD types, with subtype as a fallback only.
+  const r = (type, subtype) => chooseTone({ incident: { type, subtype, priority: '2' } }, DEFAULTS.tones);
+  assert.equal(r('FIRE -- STRUCTURE', 'STRUCTURE FIRE -- RESIDENTIAL'), 'rising');
+  assert.equal(r('FIRE -- STRUCTURE', 'STRUCTURE FIRE -- WITH INJURIES'), 'rising');
+  assert.equal(r('FIRE', 'STRUCTURE FIRE -- RESIDENTIAL'), 'rising');
+  assert.equal(r('EMS -- MEDICAL CALL', ''), 'beeps');
+  assert.equal(r('FIRE -- VEHICLE', ''), 'warble');
+  assert.equal(r('FIRE -- ALARM', 'COMMERCIAL'), 'hilo');
 });
 
 test('player builds a ramped day/night WAV with speech', async () => {

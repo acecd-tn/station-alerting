@@ -52,10 +52,30 @@ function expandWords(text, words) {
   });
 }
 
-// "4523 NY-30 12983 SARANAC LAKE NY" -> "4523 NY-30, SARANAC LAKE"
+const isZip = (t) => /^\d{5}(-\d{4})?$/.test(t);
+const isState = (t) => STATE_CODES.has(t.toUpperCase());
+
+// "4417 MAPLE RIDGE RD, CORRYTON, TN 37721" -> "4417 MAPLE RIDGE RD, CORRYTON"
+function dropStateZipCommas(a) {
+  const parts = a.split(',').map((p) => p.trim()).filter(Boolean);
+  while (parts.length > 1) {
+    const words = parts[parts.length - 1].split(/\s+/);
+    while (words.length && (isZip(words[words.length - 1]) || isState(words[words.length - 1]))) words.pop();
+    if (words.length) {
+      parts[parts.length - 1] = words.join(' ');
+      break;
+    }
+    parts.pop();
+  }
+  return parts.join(', ');
+}
+
+// "4523 NY-30 12983 SARANAC LAKE NY"         -> "4 5 2 3 N Y 30, SARANAC LAKE"
+// "4417 MAPLE RIDGE RD, CORRYTON, TN 37721"  -> "4 4 1 7 MAPLE RIDGE Road, CORRYTON"
 export function speakableAddress(address, opts = {}, words = ADDRESS_WORDS) {
   let a = String(address || '').trim();
   if (!a) return '';
+  if (a.includes(',')) return finishAddress(dropStateZipCommas(a), opts, words);
   const parts = a.split(/\s+/);
   // Drop a trailing state code and any 5-digit ZIP code.
   if (parts.length > 2 && STATE_CODES.has(parts[parts.length - 1].toUpperCase())) parts.pop();
@@ -67,6 +87,10 @@ export function speakableAddress(address, opts = {}, words = ADDRESS_WORDS) {
   } else {
     a = parts.join(' ');
   }
+  return finishAddress(a, opts, words);
+}
+
+function finishAddress(a, opts, words) {
   a = expandWords(a, words);
   // Read the house number digit by digit: "4523" -> "4 5 2 3".
   if (opts.spellHouseNumber !== false) {
@@ -76,6 +100,13 @@ export function speakableAddress(address, opts = {}, words = ADDRESS_WORDS) {
   a = a.replace(/\b([A-Z]{2})-(\d+)\b/g, (_, st, n) => `${st.split('').join(' ')} ${n}`);
   return a;
 }
+
+// "FIRE -- STRUCTURE" -> "FIRE, STRUCTURE" (a pause instead of "dash dash")
+const speakableType = (t, words) => expandWords(String(t || '').replace(/\s*-{2,}\s*/g, ', '), words);
+
+// "EMORY RD / TAZEWELL PIKE" -> "EMORY Road and TAZEWELL PIKE"
+const speakableCross = (x, words) =>
+  expandWords(String(x || '').trim(), words).replace(/\s*(\/|&|\bAND\b)\s*/gi, ' and ').replace(/^ and | and $/g, '');
 
 export function buildSpeech(msg, cfg = {}) {
   const inc = msg.incident;
@@ -87,9 +118,13 @@ export function buildSpeech(msg, cfg = {}) {
     pieces.push('This is a test of the station alerting system. This is only a test.');
   } else {
     if (units) pieces.push(`${units}.`);
-    pieces.push(`${expandWords(inc.type || 'Unknown call type', typeWords)}.`);
+    pieces.push(`${speakableType(inc.type || 'Unknown call type', typeWords)}.`);
+    if (cfg.includeSubtype && inc.subtype) pieces.push(`${speakableType(inc.subtype, typeWords)}.`);
+    if (cfg.includeLocationName !== false && inc.locationName) pieces.push(`${expandWords(inc.locationName, addressWords)}.`);
     const addr = speakableAddress(inc.address, cfg, addressWords);
     if (addr) pieces.push(`${addr}.`);
+    const cross = cfg.includeCrossStreet ? speakableCross(inc.crossStreet, addressWords) : '';
+    if (cross) pieces.push(`Cross streets ${cross}.`);
     if (cfg.includePriority !== false && inc.priority) pieces.push(`${inc.priority}.`);
     if (cfg.includeFirstComment && inc.comments[0]) pieces.push(inc.comments[0].message);
   }

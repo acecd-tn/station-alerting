@@ -29,6 +29,9 @@ export function renderAdmin() {
  code, .code { font-family: ui-monospace, Consolas, monospace; font-size: .8rem; word-break: break-all; }
  .code { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; display: block; }
  .hidden { display: none !important; }
+ .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+ .chip { font-size: .8rem; padding: 3px 8px; border-radius: 999px; margin: 0; }
+ .chip.toned { border-color: var(--accent); }
  .err { color: var(--bad); font-weight: 600; }
  pre { white-space: pre-wrap; word-break: break-word; font-size: .78rem; max-height: 420px; overflow: auto; background: var(--bg); padding: 8px; border-radius: 6px; }
 </style></head><body>
@@ -51,7 +54,7 @@ export function renderAdmin() {
 
   <h2>Stations</h2>
   <div class="card wrap"><table>
-    <thead><tr><th>Station</th><th>Status</th><th>Agencies</th><th>Units</th><th>Last seen</th><th></th></tr></thead>
+    <thead><tr><th>Station</th><th>Status</th><th>Agency codes</th><th>Agencies</th><th>Units</th><th>Last seen</th><th></th></tr></thead>
     <tbody id="stations"></tbody>
   </table>
   <p><button id="test-all">Send test to ALL stations</button></p></div>
@@ -68,13 +71,17 @@ export function renderAdmin() {
     <input type="hidden" id="f-id">
     <div class="grid">
       <div><label for="f-name">Station name</label><input id="f-name" required placeholder="Station 1"></div>
+      <div><label for="f-codes">Agency codes (toned out), comma separated</label><input id="f-codes" placeholder="ACRS, CVFD" autocapitalize="characters"></div>
       <div><label for="f-agencies">Agencies (comma separated, * = all calls)</label><input id="f-agencies" list="agencies-seen" placeholder="Anderson County Fire Dept"></div>
       <div><label for="f-units">Units (optional, comma separated)</label><input id="f-units" placeholder="Engine 1, Rescue 1"></div>
       <div><button class="primary" type="submit" id="f-submit">Add station</button><button type="button" id="f-cancel" class="hidden">Cancel</button></div>
     </div>
     <datalist id="agencies-seen"></datalist>
-    <p class="muted">A call goes to a station if its IaR <b>agency</b> matches one of the station's agencies, or one of the station's units is dispatched.
-      Agencies seen recently: <span id="agencies-list">none yet</span></p>
+    <p class="muted">A call goes to a station if one of its <b>agency codes</b> is toned out (a CAD comment such as "ACRS toned out.") or matches a dispatched unit's agency,
+      if the IaR <b>agency</b> field matches one of its agencies, or if one of its units is dispatched.</p>
+    <div class="muted">Codes seen recently (click to add; red outline = seen in a "toned out" comment):</div>
+    <div id="codes-seen" class="chips"><span class="muted">none yet</span></div>
+    <p class="muted">Agencies seen recently: <span id="agencies-list">none yet</span></p>
     <p id="form-err" class="err hidden"></p>
   </form>
 
@@ -128,7 +135,7 @@ export function renderAdmin() {
   $('test-all').onclick = () => test('all', 'ALL stations');
 
   function resetForm() {
-    $('f-id').value = ''; $('f-name').value = ''; $('f-agencies').value = ''; $('f-units').value = '';
+    $('f-id').value = ''; $('f-name').value = ''; $('f-codes').value = ''; $('f-agencies').value = ''; $('f-units').value = '';
     $('form-title').textContent = 'Add a station'; $('f-submit').textContent = 'Add station'; $('f-cancel').classList.add('hidden');
     $('form-err').classList.add('hidden');
   }
@@ -136,7 +143,7 @@ export function renderAdmin() {
   $('station-form').onsubmit = async (e) => {
     e.preventDefault();
     const id = $('f-id').value;
-    const body = { name: $('f-name').value, agencies: $('f-agencies').value, units: $('f-units').value };
+    const body = { name: $('f-name').value, codes: $('f-codes').value, agencies: $('f-agencies').value, units: $('f-units').value };
     try {
       const r = await api('POST', id ? '/admin/stations/' + id : '/admin/stations', body);
       if (!id) showSetup(body.name, r.setupCode);
@@ -157,7 +164,7 @@ export function renderAdmin() {
       b('Setup code', () => showSetup(st.name, st.setupCode));
       b('Test', () => test(st.id, st.name));
       b('Edit', () => {
-        $('f-id').value = st.id; $('f-name').value = st.name; $('f-agencies').value = st.agencies.join(', '); $('f-units').value = st.units.join(', ');
+        $('f-id').value = st.id; $('f-name').value = st.name; $('f-codes').value = (st.codes || []).join(', '); $('f-agencies').value = st.agencies.join(', '); $('f-units').value = st.units.join(', ');
         $('form-title').textContent = 'Edit ' + st.name; $('f-submit').textContent = 'Save'; $('f-cancel').classList.remove('hidden');
         $('station-form').scrollIntoView({ behavior: 'smooth' });
       });
@@ -166,11 +173,26 @@ export function renderAdmin() {
         const r = await api('POST', '/admin/stations/' + st.id, { newToken: true }); showSetup(st.name, r.setupCode); refresh();
       });
       b('Remove', async () => { if (confirm('Remove ' + st.name + '? It will stop receiving alerts.')) { await api('DELETE', '/admin/stations/' + st.id); refresh(); } });
-      tr.append(name, stat, el('td', st.agencies.join(', ') || '—'), el('td', st.units.join(', ') || '—'),
+      tr.append(name, stat, el('td', (st.codes || []).join(', ') || '—'), el('td', st.agencies.join(', ') || '—'), el('td', st.units.join(', ') || '—'),
         el('td', st.lastSeen ? new Date(st.lastSeen).toLocaleString() : '—'), actions);
       tb.append(tr);
     }
-    if (!s.stations.length) { const tr = el('tr'); const td = el('td', 'No stations yet. Add one below.', 'muted'); td.colSpan = 6; tr.append(td); tb.append(tr); }
+    if (!s.stations.length) { const tr = el('tr'); const td = el('td', 'No stations yet. Add one below.', 'muted'); td.colSpan = 7; tr.append(td); tb.append(tr); }
+
+    const cs = $('codes-seen'); cs.replaceChildren();
+    for (const { code, tonedOut } of s.codesSeen || []) {
+      const b = el('button', code, 'chip' + (tonedOut ? ' toned' : ''));
+      b.type = 'button';
+      b.title = tonedOut ? 'Seen in a "toned out" comment' : "Seen as a unit's agency";
+      b.onclick = () => {
+        const cur = $('f-codes').value.split(',').map((x) => x.trim()).filter(Boolean);
+        if (!cur.some((x) => x.toUpperCase() === code)) cur.push(code);
+        $('f-codes').value = cur.join(', ');
+        $('f-codes').focus();
+      };
+      cs.append(b);
+    }
+    if (!cs.children.length) cs.append(el('span', 'none yet', 'muted'));
 
     const dl = $('agencies-seen'); dl.replaceChildren();
     for (const a of s.agenciesSeen) { const o = el('option'); o.value = a; dl.append(o); }
@@ -181,6 +203,7 @@ export function renderAdmin() {
     for (const e of s.events) {
       const tr = el('tr');
       const inc = el('td'); inc.append(el('b', e.type), el('div', e.address, 'muted'), el('div', e.agency, 'muted'));
+      if (e.tonedOut && e.tonedOut.length) inc.append(el('div', 'Toned out: ' + e.tonedOut.join(', '), 'muted'));
       const del = el('td');
       for (const [id, d] of Object.entries(e.deliveries)) {
         const line = el('div', (names[id] || id) + ': ' + d + ' ');

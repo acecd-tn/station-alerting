@@ -69,12 +69,19 @@ export function loadTone(name) {
 // Pick a tone for an incident from ordered rules: [{ match: "regex", tone }]
 export function chooseTone(msg, tones = {}) {
   if (msg.kind === 'test') return tones.test || 'chime';
-  const type = `${msg.incident.type || ''} ${msg.incident.priority ? 'P' + msg.incident.priority : ''}`;
-  for (const rule of tones.rules || []) {
-    try {
-      if (new RegExp(rule.match, 'i').test(type)) return rule.tone;
-    } catch {
-      /* bad regex in config: skip it */
+  const inc = msg.incident;
+  // The call type (plus "P<priority>") decides first; the subtype is only
+  // consulted when no rule matches the type, so e.g. "FIRE -- STRUCTURE"
+  // with subtype "... WITH INJURIES" stays a fire tone.
+  const candidates = [`${inc.type || ''} ${inc.priority ? 'P' + inc.priority : ''}`, inc.subtype || ''];
+  for (const text of candidates) {
+    if (!text.trim()) continue;
+    for (const rule of tones.rules || []) {
+      try {
+        if (new RegExp(rule.match, 'i').test(text)) return rule.tone;
+      } catch {
+        /* bad regex in config: skip it */
+      }
     }
   }
   return tones.default || 'hilo';

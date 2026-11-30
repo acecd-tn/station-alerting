@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createNodeRelay } from '../src/node.js';
 
 const sample = JSON.parse(fs.readFileSync(new URL('../../samples/iar-test.json', import.meta.url)));
+const real = JSON.parse(fs.readFileSync(new URL('../../samples/iar-real.json', import.meta.url)));
 const quiet = { info() {}, warn() {}, error: console.error };
 const IAR = 'iar-key-0123456789abcdefghijkl';
 const ADMIN = 'admin-key-0123456789abcdefghij';
@@ -165,6 +166,43 @@ test('test alerts, raw log, token rotation and removal', async () => {
 
   assert.equal((await admin('DELETE', '/admin/stations/station-2')).status, 200);
   await assert.rejects(connect(s2.t));
+});
+
+test('real CAD payload: routes by toned-out code; later "toned out" adds a station', async () => {
+  const add = async (body) => decode((await (await admin('POST', '/admin/stations', body)).json()).setupCode);
+  const acrs = await add({ name: 'Rescue Squad', codes: 'acrs, ACRS' });
+  const cvfd = await add({ name: 'Claxton VFD', codes: 'CVFD' });
+  const st0 = await (await admin('GET', '/admin/status')).json();
+  assert.deepEqual(st0.stations.find((x) => x.id === 'rescue-squad').codes, ['ACRS']);
+
+  const ca = await connect(acrs.t);
+  const cc = await connect(cvfd.t);
+  assert.deepEqual((await (await postIaR(real)).json()).stations, { 'rescue-squad': 'alert' });
+  const m = await ca.next();
+  assert.equal(m.alert, true);
+  assert.deepEqual(m.matchedUnits, ['M22']);
+  assert.deepEqual(m.incident.tonedOut, ['ACRS', 'KCFD']);
+  assert.equal(m.incident.priority, '2');
+  await assert.rejects(cc.next(300));
+
+  const upd = structuredClone(real);
+  upd.hash = 'real-update-1';
+  upd.comments.push({ message: 'CVFD Toned Out', createdAtISO: '2026-11-29T19:15:02.5Z' });
+  assert.deepEqual((await (await postIaR(upd)).json()).stations, { 'rescue-squad': 'update', 'claxton-vfd': 'alert' });
+  const u1 = await ca.next();
+  assert.equal(u1.alert, false);
+  assert.equal(u1.kind, 'update');
+  const u2 = await cc.next();
+  assert.equal(u2.alert, true);
+  assert.equal(u2.kind, 'update');
+
+  const st = await (await admin('GET', '/admin/status')).json();
+  const codes = st.codesSeen.map((c) => c.code);
+  assert.deepEqual(codes.slice(0, 3).sort(), ['ACRS', 'CVFD', 'KCFD']);
+  assert.ok(st.codesSeen.find((c) => c.code === 'KNOX COUNTY FIRE' && !c.tonedOut));
+  assert.deepEqual(st.events[0].tonedOut, ['ACRS', 'KCFD', 'CVFD']);
+  await ca.close();
+  await cc.close();
 });
 
 test('state persists to disk', () => {

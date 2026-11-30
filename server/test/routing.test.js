@@ -30,3 +30,37 @@ test('matched units: station units if listed, otherwise every unit on the call',
   assert.deepEqual(matchedUnits(stations[1], inc('Clinton Fire', ['Engine 3', 'Utility 1'])), ['Utility 1']);
   assert.deepEqual(matchedUnits(stations[0], inc('Anderson County Fire', ['E1', 'R1'])), ['E1', 'R1']);
 });
+
+// Real-CAD style: no details.agency; agencies identified by toned-out codes.
+const codeStations = [
+  { id: 'acrs', codes: ['ACRS'] },
+  { id: 'cvfd', codes: ['cvfd'] },
+  { id: 'kcf', codes: ['KNOX COUNTY FIRE'] },
+];
+const real = (tonedOut, units = [], groupedUnits = {}) => ({ agency: '', units, groupedUnits, tonedOut, closed: false });
+
+test('routes by toned-out agency code, case-insensitive', () => {
+  assert.deepEqual(routeIncident(codeStations, real(['ACRS', 'KCFD']), null), { acrs: 'alert' });
+  assert.deepEqual(routeIncident(codeStations, real(['CVFD']), null), { cvfd: 'alert' });
+});
+
+test('codes also match unit agency and groupedUnits keys', () => {
+  assert.deepEqual(routeIncident(codeStations, real([], [{ id: 'E14', agency: 'Knox County Fire' }]), null), { kcf: 'alert' });
+  assert.deepEqual(routeIncident(codeStations, real([], [{ id: 'X1', agency: '' }], { CVFD: ['X1'] }), null), { cvfd: 'alert' });
+});
+
+test('a later update adding a second "toned out" alerts that station; the first gets a silent update', () => {
+  const first = routeIncident(codeStations, real(['ACRS']), null);
+  assert.deepEqual(first, { acrs: 'alert' });
+  const prev = { alerted: Object.keys(first) };
+  assert.deepEqual(routeIncident(codeStations, real(['ACRS', 'CVFD']), prev), { acrs: 'update', cvfd: 'alert' });
+});
+
+test('matched units for a code station are the units of that agency', () => {
+  const units = [{ id: 'E14', agency: 'KNOX COUNTY FIRE' }, { id: 'M22', agency: 'ACRS' }, { id: 'B7', agency: '' }];
+  assert.deepEqual(matchedUnits(codeStations[0], real(['ACRS'], units)), ['M22']);
+  assert.deepEqual(matchedUnits(codeStations[1], real(['CVFD'], units, { CVFD: ['B7'] })), ['B7']);
+  // toned out but none of its units listed: every unit is shown
+  assert.deepEqual(matchedUnits(codeStations[1], real(['CVFD'], units)), ['E14', 'M22', 'B7']);
+  assert.deepEqual(matchedUnits(codeStations[1], real(['ACRS'], units)), []);
+});

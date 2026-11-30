@@ -30,7 +30,10 @@
 
 <section id="alert" class="alert hidden">
   <header class="alert-head">
-    <div class="alert-type" id="a-type"></div>
+    <div class="alert-title">
+      <div class="alert-type" id="a-type"></div>
+      <div class="alert-subtype hidden" id="a-subtype"></div>
+    </div>
     <div class="alert-meta">
       <span id="a-priority" class="badge"></span>
       <span id="a-closed" class="badge closed hidden">CLOSED</span>
@@ -40,12 +43,16 @@
   </header>
   <div class="alert-body">
     <div class="alert-main">
-      <div class="address" id="a-address"></div>
+      <div class="place">
+        <div class="location-name hidden" id="a-location"></div>
+        <div class="address" id="a-address"></div>
+        <div class="cross hidden" id="a-cross"></div>
+      </div>
       <div class="units" id="a-units"></div>
       <dl class="facts">
         <div><dt>Dispatched</dt><dd id="a-dispatched"></dd></div>
         <div><dt>Incident #</dt><dd id="a-id"></dd></div>
-        <div><dt>Agency</dt><dd id="a-agency"></dd></div>
+        <div id="a-agency-wrap"><dt>Agency</dt><dd id="a-agency"></dd></div>
         <div id="a-callers-wrap" class="hidden"><dt>Caller</dt><dd id="a-callers"></dd></div>
       </dl>
       <div class="comments">

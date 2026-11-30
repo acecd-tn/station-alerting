@@ -12,6 +12,49 @@ function num(v) {
   return Number.isFinite(n) ? n : null;
 }
 
+// Normalize a timestamp so every browser parses it the same way:
+//  - "2026-11-29 14:12:05" -> "2026-11-29T14:12:05"
+//  - fractional seconds trimmed to 3 digits (".1390472" -> ".139")
+//  - assumeUtc: a date-time with no zone gets "Z" (IaR's …ISO fields are UTC)
+// Plain (non-ISO) values without a zone are CAD local time and are left
+// zone-less, so browsers read them as local time.
+export function normalizeTime(v, assumeUtc) {
+  let s = str(v);
+  if (!s) return null;
+  s = s.replace(/^(\d{4}-\d{2}-\d{2})[ T]/, '$1T');
+  s = s.replace(/(\.\d{3})\d+/, '$1');
+  const hasTime = /T\d{2}:\d{2}/.test(s);
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(s);
+  if (hasTime && !hasZone && assumeUtc) s += 'Z';
+  if (/z$/.test(s)) s = s.slice(0, -1) + 'Z';
+  return s;
+}
+
+// Prefer obj[key + 'ISO'] (UTC); fall back to obj[key].
+export function pickTime(obj, key) {
+  if (!obj || typeof obj !== 'object') return null;
+  return normalizeTime(obj[`${key}ISO`], true) || normalizeTime(obj[key], false);
+}
+
+// "PRIORITY 2" -> "2". We show and speak only the value.
+export function cleanPriority(v) {
+  return str(v).replace(/^priority\b\s*[:#-]?\s*/i, '').trim();
+}
+
+const TONED_OUT = /\b([A-Z][A-Z0-9]{1,9})\s+toned\s+out\b/gi;
+
+// Agency codes from "ACRS toned out." / "KCFD toned out. [TLHARRIS]" comments.
+export function extractTonedOut(comments) {
+  const codes = [];
+  for (const c of comments) {
+    for (const m of String(c.message || '').matchAll(TONED_OUT)) {
+      const code = m[1].toUpperCase();
+      if (!codes.includes(code)) codes.push(code);
+    }
+  }
+  return codes;
+}
+
 function parseCoordinates(headers) {
   let lat = num(headers.latitude);
   let lon = num(headers.longitude);
@@ -51,24 +94,36 @@ export function normalizeIncident(body) {
   const pt = parsePlainText(body.plainText);
 
   const units = (Array.isArray(body.units) ? body.units : [])
+    .filter((u) => u && typeof u === 'object')
     .map((u) => ({
-      id: str(u && u.id),
-      status: str(u && u.status),
-      at: str(u && u.createdAt) || null,
+      id: str(u.unitId) || str(u.id),
+      agency: str(u.agency),
+      status: str(u.status),
+      at: pickTime(u, 'dispatchedAt') || pickTime(u, 'createdAt'),
     }))
     .filter((u) => u.id);
   if (units.length === 0 && pt.units) {
     for (const id of pt.units.split(/[,;]/).map((s) => s.trim()).filter(Boolean)) {
-      units.push({ id, status: '', at: null });
+      units.push({ id, agency: '', status: '', at: null });
+    }
+  }
+
+  // { "KNOX COUNTY FIRE": ["E14"], "ACRS": ["M22"] }
+  const groupedUnits = {};
+  if (body.groupedUnits && typeof body.groupedUnits === 'object' && !Array.isArray(body.groupedUnits)) {
+    for (const [agency, ids] of Object.entries(body.groupedUnits)) {
+      if (str(agency)) groupedUnits[str(agency)] = (Array.isArray(ids) ? ids : [ids]).map(str).filter(Boolean);
     }
   }
 
   const comments = (Array.isArray(body.comments) ? body.comments : [])
-    .map((c) => ({ message: str(c && c.message), at: str(c && c.createdAt) || null }))
+    .filter((c) => c && typeof c === 'object')
+    .map((c) => ({ message: str(c.message), at: pickTime(c, 'createdAt') }))
     .filter((c) => c.message);
 
   const callers = (Array.isArray(body.callers) ? body.callers : [])
-    .map((c) => ({ name: str(c && c.name), phone: str(c && c.phoneNumber) }))
+    .filter((c) => c && typeof c === 'object')
+    .map((c) => ({ name: str(c.name), phone: str(c.phoneNumber) }))
     .filter((c) => c.name || c.phone);
 
   const { lat, lon } = parseCoordinates(headers);
@@ -80,17 +135,27 @@ export function normalizeIncident(body) {
     id: id || null,
     agency: str(details.agency),
     type: type || 'Unknown',
-    priority: str(headers.priority) || str(pt.priority),
+    subtype: str(headers.subtype),
+    typeCode: str(headers.typeCode),
+    priority: cleanPriority(headers.priority) || cleanPriority(pt.priority),
     address: str(headers.address) || str(pt.address),
+    locationName: str(headers.locationName),
+    crossStreet: str(headers.crossStreet),
+    municipality: str(headers.municipality),
     lat,
     lon,
     approximateLocation: Boolean(headers.approximatedLocation),
     status: str(details.status),
     closed: details.closed === true || /^closed$/i.test(str(details.status)),
-    createdAt: str(details.createdAt) || null,
-    dispatchedAt: str(details.dispatchedAt) || null,
-    updatedAt: str(details.updatedAt) || str(body.timestamp) || null,
+    createdAt: pickTime(details, 'createdAt'),
+    dispatchedAt: pickTime(details, 'dispatchedAt'),
+    updatedAt: pickTime(details, 'updatedAt') || normalizeTime(body.timestamp, true),
+    dispatchGroup: str(details.dispatchGroup),
+    zone: str(details.zone),
+    jurisdiction: str(details.jurisdiction),
     units,
+    groupedUnits,
+    tonedOut: extractTonedOut(comments),
     comments,
     callers,
     plainText: str(body.plainText),

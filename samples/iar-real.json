@@ -1,0 +1,48 @@
+{
+  "headers": {
+    "address": "4417 MAPLE RIDGE RD, CORRYTON, TN 37721",
+    "coordinates": "36.147823,-83.792641",
+    "crossStreet": "EMORY RD / TAZEWELL PIKE",
+    "latitude": 36.147823,
+    "longitude": -83.792641,
+    "locationName": "MAPLE RIDGE BAPTIST CHURCH",
+    "municipality": "CORRYTON",
+    "priority": "PRIORITY 2",
+    "subtype": "STRUCTURE FIRE -- RESIDENTIAL",
+    "subtypeCode": "SFRES",
+    "type": "FIRE -- STRUCTURE",
+    "typeCode": "FIRESTR",
+    "zipCode": "37721",
+    "approximatedLocation": false
+  },
+  "details": {
+    "id": "2026055872",
+    "status": "DISPATCHED",
+    "closed": false,
+    "createdAt": "2026-11-29 14:12:05",
+    "dispatchedAt": "2026-11-29 14:13:18",
+    "updatedAt": "2026-11-29 14:13:26",
+    "createdAtISO": "2026-11-29T19:12:05.204118Z",
+    "dispatchedAtISO": "2026-11-29T19:13:18.662053Z",
+    "updatedAtISO": "2026-11-29T19:13:26.1390472Z",
+    "dispatchGroup": "FIRE NORTH",
+    "zone": "ZONE 4",
+    "jurisdiction": "KNOX COUNTY"
+  },
+  "callers": [
+    { "name": "TEST CALLER", "phoneNumber": "555-555-5555", "createdAtISO": "2026-11-29T19:12:05.204118Z" }
+  ],
+  "units": [
+    { "unitId": "E14", "agency": "KNOX COUNTY FIRE", "status": "ENROUTE", "dispatchedAtISO": "2026-11-29T19:13:18.662053Z" },
+    { "unitId": "M22", "agency": "ACRS", "status": "DISPATCHED", "dispatchedAtISO": "2026-11-29T19:13:18.662053Z" }
+  ],
+  "comments": [
+    { "createdAt": "2026-11-29 14:13:26", "message": "INITIAL TONEOUT 14:13:18", "createdAtISO": "2026-11-29T19:13:26.1390472Z" },
+    { "createdAt": "2026-11-29 14:13:26", "message": "ACRS toned out.", "createdAtISO": "2026-11-29T19:13:26.1390472Z" },
+    { "createdAt": "2026-11-29 14:13:26", "message": "CALLER ADVISES SMOKE COMING FROM ATTIC OF NEIGHBORS HOUSE, UNKNOWN IF ANYONE IS HOME", "createdAtISO": "2026-11-29T19:13:26.1390472Z" },
+    { "createdAt": "2026-11-29 14:13:18", "message": "KCFD toned out. [TLHARRIS]", "createdAtISO": "2026-11-29T19:13:18.784390Z" }
+  ],
+  "hash": "Qm7tXk2LpR9vYw4ZsH8nE3aJcF6uGd1BiO5yTqWxMlA=",
+  "timestamp": "2026-11-29T19:13:24",
+  "groupedUnits": { "KNOX COUNTY FIRE": ["E14"], "ACRS": ["M22"] }
+}

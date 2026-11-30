@@ -60,6 +60,14 @@
     $('a-closed').classList.toggle('hidden', !inc.closed);
     $('a-replay').classList.toggle('hidden', !a.replay);
     $('a-address').textContent = inc.address || 'No address given';
+    // Optional fields: hidden when empty.
+    const opt = (id, text) => {
+      $(id).textContent = text || '';
+      $(id).classList.toggle('hidden', !text);
+    };
+    opt('a-subtype', inc.subtype && inc.subtype !== inc.type ? inc.subtype : '');
+    opt('a-location', inc.locationName);
+    opt('a-cross', inc.crossStreet ? 'Cross: ' + inc.crossStreet : '');
 
     const mine = new Set((a.matchedUnits || []).map((u) => u.toLowerCase()));
     const units = $('a-units');
@@ -68,7 +76,8 @@
 
     $('a-dispatched').textContent = fmtTime(inc.dispatchedAt || inc.createdAt || a.receivedAt, { seconds: true });
     $('a-id').textContent = inc.id && !/^(noid|test|local-test)-/.test(inc.id) ? inc.id : '—';
-    $('a-agency').textContent = inc.agency || '—';
+    $('a-agency').textContent = inc.agency || '';
+    $('a-agency-wrap').classList.toggle('hidden', !inc.agency);
 
     const showCallers = state.display && state.display.showCallers && inc.callers && inc.callers.length;
     $('a-callers-wrap').classList.toggle('hidden', !showCallers);
