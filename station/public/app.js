@@ -81,6 +81,18 @@
       const li = el('li');
       li.append(el('span', 'ct', fmtTime(c.at)), document.createTextNode(c.message));
       cl.append(li);
+    const box = cl.parentElement;              // the .comments container
+      cl.classList.remove('scrolling');
+    requestAnimationFrame(() => {
+    const avail = box.clientHeight - cl.offsetTop;
+    if (cl.scrollHeight <= avail) return;    // fits: no scrolling
+    const shift = cl.scrollHeight + 8;       // one full copy plus the gap
+      [...cl.children].forEach((li) => cl.append(li.cloneNode(true)));  // second copy for the seamless loop
+      cl.style.setProperty('--shift', shift + 'px');
+      cl.style.setProperty('--dur', Math.max(15, shift / 25) + 's');    // about 25 px per second
+      cl.classList.add('scrolling');
+});
+});
     }
     if (!comments.length) cl.append(el('li', null, 'No comments'));
 
