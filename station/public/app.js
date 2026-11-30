@@ -56,7 +56,7 @@
     const a = state.active;
     const inc = a.incident;
     $('a-type').textContent = inc.type || 'DISPATCH';
-    $('a-priority').textContent = inc.priority ? 'P' + inc.priority : '';
+    $('a-priority').textContent = inc.priority;
     $('a-closed').classList.toggle('hidden', !inc.closed);
     $('a-replay').classList.toggle('hidden', !a.replay);
     $('a-address').textContent = inc.address || 'No address given';
