@@ -72,3 +72,38 @@ test('slashes in the call type are a pause, not "slash"', () => {
   assert.equal(say('FALL / INJURY', 'LIFT ASSIST\\NON-INJURY'), 'M22. FALL, INJURY. LIFT ASSIST, NON-INJURY. 4 4 1 7 MAPLE RIDGE Road, CORRYTON.');
   assert.doesNotMatch(say('(EMS) SICK/UNKNOWN MEDICAL'), /\//);
 });
+
+test('unit IDs read as names: unitWords prefixes, unitNames exact IDs', async () => {
+  const { speakableUnit } = await import('../src/speech.js');
+  const cfg = {
+    unitWords: { E: 'Engine', m: 'Medic', B: 'Battalion', BR: 'Brush', R: 'Rescue' },
+    unitNames: { r1: 'Rescue One', M22: 'Medic twenty-two' },
+  };
+  assert.equal(speakableUnit('E14', cfg), 'Engine 14');
+  assert.equal(speakableUnit('e14', cfg), 'Engine 14', 'case-insensitive ID');
+  assert.equal(speakableUnit('M7', cfg), 'Medic 7', 'case-insensitive prefix key');
+  assert.equal(speakableUnit('BR3', cfg), 'Brush 3', 'longest prefix first');
+  assert.equal(speakableUnit('B2', cfg), 'Battalion 2');
+  assert.equal(speakableUnit('E-14', cfg), 'Engine 14');
+  assert.equal(speakableUnit('M22', cfg), 'Medic twenty-two', 'unitNames wins over unitWords');
+  assert.equal(speakableUnit('R1', cfg), 'Rescue One', 'unitNames is case-insensitive');
+  assert.equal(speakableUnit('R2', cfg), 'Rescue 2');
+  // unchanged when nothing matches or the ID is not letters+number
+  assert.equal(speakableUnit('BX3', cfg), 'BX3', 'B + "X3" is not a number');
+  assert.equal(speakableUnit('Q5', cfg), 'Q5');
+  assert.equal(speakableUnit('E14A', cfg), 'E14A');
+  assert.equal(speakableUnit('Utility 1', cfg), 'Utility 1');
+  assert.equal(speakableUnit('14', cfg), '14');
+  assert.equal(speakableUnit('E14', {}), 'E14', 'off by default');
+});
+
+test('unit names are used in the spoken alert only; the incident is not changed', () => {
+  const msg = { incident: { ...realIncident, units: [{ id: 'E14' }, { id: 'M22' }, { id: 'BR3' }] }, matchedUnits: ['M22', 'BR3'] };
+  const cfg = { unitWords: { E: 'Engine', M: 'Medic', BR: 'Brush', B: 'Battalion' }, includeLocationName: false, includeCrossStreet: false };
+  assert.match(buildSpeech(msg, cfg), /^Medic 22, Brush 3\. FIRE, STRUCTURE\./);
+  assert.deepEqual(msg.matchedUnits, ['M22', 'BR3']);
+  assert.deepEqual(msg.incident.units.map((u) => u.id), ['E14', 'M22', 'BR3']);
+  // all units when the station has no matched units
+  assert.match(buildSpeech({ incident: msg.incident }, cfg), /^Engine 14, Medic 22, Brush 3\./);
+  assert.match(buildSpeech({ incident: msg.incident }, { includeLocationName: false }), /^E14, M22, BR3\./);
+});

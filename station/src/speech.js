@@ -115,11 +115,37 @@ const speakableType = (t, words) =>
 const speakableCross = (x, words) =>
   expandWords(String(x || '').trim(), words).replace(/\s*(\/|&|\bAND\b)\s*/gi, ' and ').replace(/^ and | and $/g, '');
 
+// Unit IDs read as names, for speech only (the display shows the real ID).
+//   unitNames: exact ID -> spoken name, checked first   { "M22": "Medic twenty-two" }
+//   unitWords: prefix -> word, for IDs shaped letters+number, longest prefix
+//              first, and the rest must be the number  { "E": "Engine", "BR": "Brush" }
+// Case-insensitive; IDs that match neither are spoken unchanged.
+export function speakableUnit(id, cfg = {}) {
+  const raw = String(id || '').trim();
+  const key = raw.toUpperCase();
+  for (const [name, spoken] of Object.entries(cfg.unitNames || {})) {
+    if (String(name).trim().toUpperCase() === key && String(spoken).trim()) return String(spoken).trim();
+  }
+  if (!/^[A-Z]+[\s-]?\d+$/.test(key)) return raw;
+  const prefixes = Object.entries(cfg.unitWords || {})
+    .map(([p, w]) => [String(p).trim().toUpperCase(), String(w).trim()])
+    .filter(([p, w]) => /^[A-Z]+$/.test(p) && w)
+    .sort((a, b) => b[0].length - a[0].length);
+  for (const [prefix, word] of prefixes) {
+    if (!key.startsWith(prefix)) continue;
+    const m = /^[\s-]?(\d+)$/.exec(key.slice(prefix.length));
+    if (m) return `${word} ${m[1]}`;
+  }
+  return raw;
+}
+
 export function buildSpeech(msg, cfg = {}) {
   const inc = msg.incident;
   const addressWords = { ...ADDRESS_WORDS, ...(cfg.addressWords || {}) };
   const typeWords = { ...TYPE_WORDS, ...(cfg.typeWords || {}) };
-  const units = (msg.matchedUnits && msg.matchedUnits.length ? msg.matchedUnits : inc.units.map((u) => u.id)).join(', ');
+  const units = (msg.matchedUnits && msg.matchedUnits.length ? msg.matchedUnits : inc.units.map((u) => u.id))
+    .map((id) => speakableUnit(id, cfg))
+    .join(', ');
   const pieces = [];
   if (msg.kind === 'test') {
     pieces.push('This is a test of the station alerting system. This is only a test.');

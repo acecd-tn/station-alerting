@@ -51,7 +51,11 @@
     "includeSubtype": false,
     "spellHouseNumber": true,
     "addressWords": { "TPKE": "Turnpike" },
-    "typeWords": { "STRUC": "Structure fire" }
+    "typeWords": { "STRUC": "Structure fire" },
+    "unitWords": {},
+    "unitNames": {},
+    "_unitWords": { "E": "Engine", "M": "Medic", "R": "Rescue", "L": "Ladder", "T": "Tanker", "BR": "Brush", "BC": "Battalion", "U": "Utility", "SQ": "Squad" },
+    "_unitNames": { "R1": "Rescue One", "CMD1": "Command One" }
   },
 
   "display": {

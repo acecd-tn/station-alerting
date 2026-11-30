@@ -68,6 +68,8 @@ export const DEFAULTS = {
     spellHouseNumber: true,
     addressWords: {}, // extra street abbreviations, e.g. { "TPKE": "Turnpike" }
     typeWords: {}, // extra call-type abbreviations, e.g. { "STRUC": "Structure fire" }
+    unitWords: {}, // unit prefixes read as words, e.g. { "E": "Engine", "M": "Medic", "BR": "Brush" }: E14 -> "Engine 14"
+    unitNames: {}, // exact unit IDs read as names (checked first), e.g. { "R1": "Rescue One" }
   },
 
   display: {

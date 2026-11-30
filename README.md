@@ -159,6 +159,7 @@ Use **Show raw posts** on the admin page to see the exact call types your CAD se
 - House numbers are read digit by digit.
 - The priority is shown and read exactly as the CAD sends it: `PRIORITY 2` is "Priority 2", and a bare `2` is "2".
 - Common abbreviations are expanded (`RD` → Road, `MVA` → Motor vehicle accident, …). Add your own with `speech.addressWords` / `speech.typeWords`.
+- Unit IDs can be read as names, for speech only (the screen still shows `E14`): `speech.unitWords` maps prefixes to words, so `{ "E": "Engine", "M": "Medic", "BR": "Brush" }` reads `E14` as "Engine 14" and `BR3` as "Brush 3". The longest prefix is tried first, and the rest of the ID must be the number. `speech.unitNames` names exact IDs and is checked first, e.g. `{ "R1": "Rescue One" }`. Both are case-insensitive, and IDs that match neither are read unchanged. `config.full-example.json` has examples under `_unitWords` and `_unitNames`: remove the underscore to use them.
 
 **Times.** IaR's `…ISO` timestamps are UTC and are used whenever present. ISO times without a `Z` are treated as UTC.
 The display shows them in the station PC's local time, or in `display.timeZone` if set.
