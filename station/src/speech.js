@@ -138,6 +138,20 @@ const speakableCross = (x, words) =>
 //   unitWords: prefix -> word, for IDs shaped letters+number, longest prefix
 //              first, and the rest must be the number  { "E": "Engine", "BR": "Brush" }
 // Case-insensitive; IDs that match neither are spoken unchanged.
+// speech.unitNumberStyle "pairs": 3-4 digit unit numbers read like radio
+// call signs. 780 -> "7 80", 105 -> "1 oh 5", 700 -> "7 hundred",
+// 1205 -> "12 oh 5", 1200 -> "12 hundred". Other lengths unchanged.
+export function pairUnitNumber(n) {
+  const s = String(n);
+  if (!/^\d{3,4}$/.test(s)) return s;
+  const head = s.slice(0, s.length - 2);
+  const tail = s.slice(-2);
+  const lead = head.length === 2 && head[0] === '0' ? `oh ${head[1]}` : String(Number(head));
+  if (tail === '00') return `${lead} hundred`;
+  if (tail[0] === '0') return `${lead} oh ${tail[1]}`;
+  return `${lead} ${tail}`;
+}
+
 export function speakableUnit(id, cfg = {}) {
   const raw = String(id || '').trim();
   const key = raw.toUpperCase();
@@ -145,6 +159,8 @@ export function speakableUnit(id, cfg = {}) {
     if (String(name).trim().toUpperCase() === key && String(spoken).trim()) return String(spoken).trim();
   }
   if (!/^[A-Z]+[\s-]?\d+$/.test(key)) return raw;
+  const pairs = cfg.unitNumberStyle === 'pairs';
+  const num = (d) => (pairs ? pairUnitNumber(d) : d);
   const prefixes = Object.entries(cfg.unitWords || {})
     .map(([p, w]) => [String(p).trim().toUpperCase(), String(w).trim()])
     .filter(([p, w]) => /^[A-Z]+$/.test(p) && w)
@@ -152,7 +168,11 @@ export function speakableUnit(id, cfg = {}) {
   for (const [prefix, word] of prefixes) {
     if (!key.startsWith(prefix)) continue;
     const m = /^[\s-]?(\d+)$/.exec(key.slice(prefix.length));
-    if (m) return `${word} ${m[1]}`;
+    if (m) return `${word} ${num(m[1])}`;
+  }
+  if (pairs) {
+    const m = /^([A-Z]+)[\s-]?(\d+)$/.exec(key);
+    if (m[2].length >= 3) return `${m[1]} ${pairUnitNumber(m[2])}`;
   }
   return raw;
 }

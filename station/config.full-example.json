@@ -54,6 +54,7 @@
     "typeWords": { "STRUC": "Structure fire" },
     "unitWords": {},
     "unitNames": {},
+    "unitNumberStyle": "whole",
     "_unitWords": { "E": "Engine", "M": "Medic", "R": "Rescue", "L": "Ladder", "T": "Tanker", "BR": "Brush", "BC": "Battalion", "U": "Utility", "SQ": "Squad" },
     "_unitNames": { "R1": "Rescue One", "CMD1": "Command One" }
   },

@@ -70,6 +70,7 @@ export const DEFAULTS = {
     typeWords: {}, // extra call-type abbreviations, e.g. { "STRUC": "Structure fire" }
     unitWords: {}, // unit prefixes read as words, e.g. { "E": "Engine", "M": "Medic", "BR": "Brush" }: E14 -> "Engine 14"
     unitNames: {}, // exact unit IDs read as names (checked first), e.g. { "R1": "Rescue One" }
+    unitNumberStyle: 'whole', // "whole": R780 -> "Rescue 780"; "pairs": R780 -> "Rescue 7 80", M105 -> "Medic 1 oh 5"
   },
 
   display: {

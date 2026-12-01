@@ -126,3 +126,38 @@ test('unit box in the location name and full spoken alert', () => {
   const msg = { incident: { ...realIncident, address: '2340 CLINTON HWY #PUMP 16, POWELL, TN 37849', locationName: 'PILOT TRAVEL CENTER #1234', crossStreet: '' }, matchedUnits: ['M22'] };
   assert.equal(buildSpeech(msg), 'M22. FIRE, STRUCTURE. PILOT TRAVEL CENTER, number 1234. 2 3 4 0 CLINTON Highway, PUMP 16, POWELL. Priority 2.');
 });
+
+test('unitNumberStyle "pairs": 3-4 digit unit numbers read in pairs', async () => {
+  const { speakableUnit, pairUnitNumber } = await import('../src/speech.js');
+  const words = { R: 'Rescue', M: 'Medic', E: 'Engine' };
+  const pairs = { unitWords: words, unitNumberStyle: 'pairs' };
+  assert.equal(speakableUnit('R780', pairs), 'Rescue 7 80');
+  assert.equal(speakableUnit('M105', pairs), 'Medic 1 oh 5');
+  assert.equal(speakableUnit('E1205', pairs), 'Engine 12 oh 5');
+  assert.equal(speakableUnit('E700', pairs), 'Engine 7 hundred');
+  assert.equal(speakableUnit('E1200', pairs), 'Engine 12 hundred');
+  assert.equal(speakableUnit('e-780', pairs), 'Engine 7 80');
+  // 1-2 digits unchanged
+  assert.equal(speakableUnit('E14', pairs), 'Engine 14');
+  assert.equal(speakableUnit('M7', pairs), 'Medic 7');
+  // without a unitWords prefix the letters are kept, the number still paired
+  assert.equal(speakableUnit('Q780', pairs), 'Q 7 80');
+  assert.equal(speakableUnit('Q78', pairs), 'Q78');
+  // unitNames still wins
+  assert.equal(speakableUnit('M105', { ...pairs, unitNames: { m105: 'Medic one-oh-five' } }), 'Medic one-oh-five');
+  // default "whole" unchanged
+  assert.equal(speakableUnit('R780', { unitWords: words }), 'Rescue 780');
+  assert.equal(speakableUnit('R780', { unitWords: words, unitNumberStyle: 'whole' }), 'Rescue 780');
+  assert.equal(speakableUnit('M105', {}), 'M105');
+  // the number rule itself
+  assert.deepEqual(['780', '105', '700', '1205', '1200', '1234', '1000', '0780', '14', '12345'].map(pairUnitNumber),
+    ['7 80', '1 oh 5', '7 hundred', '12 oh 5', '12 hundred', '12 34', '10 hundred', 'oh 7 80', '14', '12345']);
+});
+
+test('pairs applies to speech only; units and display IDs unchanged', () => {
+  const msg = { incident: { ...realIncident, units: [{ id: 'R780' }, { id: 'M105' }] }, matchedUnits: ['R780', 'M105'] };
+  const cfg = { unitWords: { R: 'Rescue', M: 'Medic' }, unitNumberStyle: 'pairs', includeLocationName: false, includeCrossStreet: false };
+  assert.match(buildSpeech(msg, cfg), /^Rescue 7 80, Medic 1 oh 5\. FIRE, STRUCTURE\./);
+  assert.deepEqual(msg.matchedUnits, ['R780', 'M105']);
+  assert.deepEqual(msg.incident.units.map((u) => u.id), ['R780', 'M105']);
+});
